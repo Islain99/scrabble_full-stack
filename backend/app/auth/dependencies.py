@@ -14,6 +14,7 @@ from firebase_admin import auth as firebase_auth
 from app.core.firebase import verify_firebase_token
 from app.db.database import get_db
 from app.db.models import User
+from app.core.monitoring import identify
 
 bearer_scheme = HTTPBearer(auto_error=True)
 bearer_optional = HTTPBearer(auto_error=False)
@@ -80,6 +81,7 @@ async def get_current_user(
             detail="Compte désactivé.",
         )
 
+    identify(user.id)  # Sentry : rattache une éventuelle erreur à ce joueur
     return user
 
 

@@ -18,6 +18,11 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from app.core.logging_config import setup_logging
 setup_logging()
 
+# Sentry juste après le logging, avant les routes : il capte aussi les erreurs
+# de démarrage. Sans SENTRY_DSN, ne fait rien.
+from app.core.monitoring import init_monitoring
+init_monitoring()
+
 from app.core.config import get_settings
 from app.core.firebase import init_firebase
 from app.db import database as db
@@ -171,7 +176,8 @@ app.add_middleware(
     allow_origins=settings.origins_list,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    # sentry-trace / baggage : relient une erreur du navigateur à la requête serveur
+    allow_headers=["Authorization", "Content-Type", "sentry-trace", "baggage"],
 )
 
 if settings.is_production:

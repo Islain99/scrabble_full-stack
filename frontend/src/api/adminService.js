@@ -91,3 +91,6 @@ export const updateAnnouncement = async (id, ann) => (await api.patch(`/admin/an
 export const publishAnnouncement = async (id) => (await api.post(`/admin/announcements/${id}/publish`)).data;
 export const archiveAnnouncement = async (id) => (await api.post(`/admin/announcements/${id}/archive`)).data;
 export const deleteAnnouncement = async (id) => { await api.delete(`/admin/announcements/${id}`); };
+
+// ── Suivi des erreurs : erreur volontaire côté serveur ───────────────────
+export const triggerServerSentryTest = () => api.post('/admin/debug/sentry-test');

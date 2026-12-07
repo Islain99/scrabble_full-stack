@@ -26,6 +26,8 @@ os.environ["APP_ENV"] = "test"
 os.environ["DATABASE_URL"] = ""          # écrase un éventuel backend/.env local
 os.environ.pop("FIREBASE_SERVICE_ACCOUNT_JSON", None)
 os.environ["FIREBASE_SERVICE_ACCOUNT_PATH"] = "/nonexistent/firebase.json"
+os.environ["SENTRY_DSN"] = ""            # jamais d'envoi à Sentry depuis les tests
+os.environ["SENTRY_AGENT_HINTS"] = "0"   # pas de message d'aide du SDK dans la sortie
 
 
 @pytest.fixture(scope="session")

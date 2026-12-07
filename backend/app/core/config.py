@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # Dashboard admin : e-mails promus administrateurs à la connexion (séparés par des virgules).
     # Sert à nommer le premier administrateur ; retirer un e-mail ne rétrograde personne.
     ADMIN_EMAILS: str = ""
+    # Suivi des erreurs (Sentry). Vide = désactivé.
+    SENTRY_DSN: str = ""
+    SENTRY_ENVIRONMENT: str = ""          # vide = APP_ENV
+    SENTRY_TRACES_SAMPLE_RATE: float | None = None   # vide = 0.1 en production, 1.0 ailleurs
 
     @property
     def origins_list(self) -> list[str]:

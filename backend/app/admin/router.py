@@ -1310,3 +1310,15 @@ async def delete_announcement(ann_id: int, admin: User = Depends(require_admin),
                details={"title": ann.title_fr})
     await db.delete(ann)
     await db.flush()
+
+
+# ── Suivi des erreurs : erreur volontaire pour vérifier Sentry ───────────
+
+@router.post("/debug/sentry-test", status_code=500)
+async def sentry_test(admin: User = Depends(require_admin)):
+    """Lève une erreur volontaire : elle doit apparaître dans Sentry en moins d'une minute."""
+    import sentry_sdk
+    if not sentry_sdk.is_initialized():
+        raise HTTPException(status_code=409, detail="Sentry inactif : SENTRY_DSN n'est pas défini sur ce serveur.")
+    raise RuntimeError(f"Test Sentry déclenché par l'admin #{admin.id}")
+

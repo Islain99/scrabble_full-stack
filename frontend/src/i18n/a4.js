@@ -174,6 +174,17 @@ export const a4 = {
     adm_ann_done_publish:     'Annonce publiée.',
     adm_ann_done_archive:     'Annonce retirée.',
     adm_ann_done_delete:      'Annonce supprimée.',
+
+    // ── Dashboard : suivi des erreurs (Sentry) ─────────────────────
+    adm_mon_title:            'Suivi des erreurs',
+    adm_mon_front_on:         'Sentry est actif dans le navigateur.',
+    adm_mon_front_off:        'Sentry est inactif dans le navigateur (VITE_SENTRY_DSN absent).',
+    adm_mon_hint:             'Les boutons envoient une erreur volontaire ; elle doit apparaître dans Sentry en moins d\'une minute.',
+    adm_mon_test_server:      'Erreur test serveur',
+    adm_mon_test_browser:     'Erreur test navigateur',
+    adm_mon_server_sent:      'Erreur serveur déclenchée : vérifie Sentry (projet FastAPI).',
+    adm_mon_server_off:       'Sentry est inactif sur le serveur (SENTRY_DSN absent sur Railway).',
+    adm_mon_browser_sent:     'Erreur navigateur envoyée : vérifie Sentry (projet React).',
   },
 
   en: {
@@ -340,5 +351,15 @@ export const a4 = {
     adm_ann_done_publish:     'Announcement published.',
     adm_ann_done_archive:     'Announcement withdrawn.',
     adm_ann_done_delete:      'Announcement deleted.',
+
+    adm_mon_title:            'Error tracking',
+    adm_mon_front_on:         'Sentry is active in the browser.',
+    adm_mon_front_off:        'Sentry is off in the browser (VITE_SENTRY_DSN missing).',
+    adm_mon_hint:             'The buttons send a deliberate error; it should show up in Sentry within a minute.',
+    adm_mon_test_server:      'Server test error',
+    adm_mon_test_browser:     'Browser test error',
+    adm_mon_server_sent:      'Server error triggered: check Sentry (FastAPI project).',
+    adm_mon_server_off:       'Sentry is off on the server (SENTRY_DSN missing on Railway).',
+    adm_mon_browser_sent:     'Browser error sent: check Sentry (React project).',
   },
 };
