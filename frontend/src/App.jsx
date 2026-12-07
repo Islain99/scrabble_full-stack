@@ -17,6 +17,8 @@ import { EconomyProvider } from './context/EconomyContext';
 import Navbar         from './components/Navbar';
 import AnnouncementBar from './components/AnnouncementBar';
 import ProtectedRoute from './components/ProtectedRoute';
+import ErrorBoundary  from './components/ErrorBoundary';
+import { setMonitoringUser } from './monitoring';
 
 // La page de jeu est l'accueil : chargée tout de suite.
 import GamePage       from './pages/GamePage';
@@ -87,6 +89,14 @@ function PresenceKeeper() {
   return null;
 }
 
+// Suivi des erreurs : les erreurs sont rattachées au joueur connecté (id interne)
+function MonitoringUser() {
+  const { user } = useAuth();
+  const id = user?.id ?? null;
+  useEffect(() => { setMonitoringUser(id); }, [id]);
+  return null;
+}
+
 // Notifications push (lot 7) : un appui sur une notification ouvre la bonne page
 function PushClickListener() {
   useEffect(() => listenPushClicks(), []);
@@ -140,14 +150,18 @@ function Router() {
   return (
     <div>
       <PresenceKeeper />
+      <MonitoringUser />
       <PushClickListener />
       <Navbar />
       {/* Lot A4 : annonces de l'administrateur */}
       <AnnouncementBar />
       <InviteBanner />
-      <Suspense fallback={<PageLoader />}>
-        {renderPage()}
-      </Suspense>
+      {/* Un plantage de page garde la navigation ; changer de page efface l'erreur */}
+      <ErrorBoundary key={route} name="page">
+        <Suspense fallback={<PageLoader />}>
+          {renderPage()}
+        </Suspense>
+      </ErrorBoundary>
     </div>
   );
 }

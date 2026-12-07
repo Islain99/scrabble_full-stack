@@ -22,6 +22,9 @@ firebase-admin==6.6.0
 # ── Utilitaires ───────────────────────────────────────────────────
 python-dotenv==1.0.1     # utilisé par alembic/env.py
 
+# ── Suivi des erreurs (actif seulement si SENTRY_DSN est défini) ───
+sentry-sdk[fastapi]==3.0.2
+
 # Retirés (aucun import dans le code) :
 #   pathlib          → backport Python 2, fait partie de la stdlib depuis 3.4
 #   numpy            → non utilisé, alourdit fortement le build

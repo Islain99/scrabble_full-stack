@@ -4,8 +4,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { getOverview } from '../../api/adminService';
-import { Spinner } from '../ui';
+import { getOverview, triggerServerSentryTest } from '../../api/adminService';
+import { captureError } from '../../monitoring';
+import { RetroButton, Spinner } from '../ui';
 import AdminBarChart from './AdminBarChart';
 import { errorOf, formatDate, formatNumber, goAdmin } from './adminUtils';
 
@@ -138,6 +139,46 @@ export default function AdminOverview() {
           )}
         </section>
       </div>
+
+      <MonitoringPanel t={t} />
     </div>
+  );
+}
+
+// Suivi des erreurs (Sentry) : état et erreurs de test, pour vérifier la configuration.
+const FRONT_ACTIVE = Boolean(import.meta.env.VITE_SENTRY_DSN);
+
+function MonitoringPanel({ t }) {
+  const [msg, setMsg] = useState(null);
+
+  const testServer = async () => {
+    setMsg(null);
+    try {
+      await triggerServerSentryTest();
+    } catch (err) {
+      const status = err?.response?.status;
+      // Une erreur 500 non gérée sort sans en-têtes CORS : le navigateur la voit
+      // comme une erreur réseau, sans réponse lisible. Les deux cas = test envoyé.
+      const sent = status === 500 || (!err?.response && err?.request);
+      setMsg(sent ? { tone: 'ok', text: t('adm_mon_server_sent') }
+        : status === 409 ? { tone: 'error', text: t('adm_mon_server_off') }
+          : { tone: 'error', text: errorOf(err, t) });
+    }
+  };
+  const testBrowser = () => {
+    captureError(new Error('Test Sentry frontend'), { tags: { test: 'admin' } });
+    setMsg({ tone: 'ok', text: t('adm_mon_browser_sent') });
+  };
+
+  return (
+    <section className="adm-panel adm-stack" aria-labelledby="adm-monitoring">
+      <h3 id="adm-monitoring" className="adm-h3">{t('adm_mon_title')}</h3>
+      <p className="adm-hint">{t(FRONT_ACTIVE ? 'adm_mon_front_on' : 'adm_mon_front_off')} {t('adm_mon_hint')}</p>
+      <div className="adm-actions">
+        <RetroButton onClick={testServer}>{t('adm_mon_test_server')}</RetroButton>
+        <RetroButton disabled={!FRONT_ACTIVE} onClick={testBrowser}>{t('adm_mon_test_browser')}</RetroButton>
+      </div>
+      {msg && <p className="st-note" data-tone={msg.tone} role="status">{msg.text}</p>}
+    </section>
   );
 }

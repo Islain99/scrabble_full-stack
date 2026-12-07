@@ -1,10 +1,18 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react-swc'
 import { VitePWA } from 'vite-plugin-pwa'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
+import process from 'node:process'
+
+// Source maps envoyées à Sentry seulement si un jeton est fourni au build
+// (Vercel : SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT). Elles sont ensuite
+// supprimées de dist/ : jamais servies aux joueurs.
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && process.env.SENTRY_ORG && process.env.SENTRY_PROJECT)
 
 // https://vite.dev/config/
 export default defineConfig({
   build: {
+    sourcemap: uploadSourceMaps ? 'hidden' : false,
     rollupOptions: {
       output: {
         // Les bibliothèques changent rarement : dans leurs propres fichiers,
@@ -73,5 +81,17 @@ export default defineConfig({
       },
       devOptions: { enabled: false },
     }),
-  ],
+    // Toujours en dernier : téléverse les source maps produites par le build.
+    uploadSourceMaps && sentryVitePlugin({
+      org: process.env.SENTRY_ORG,
+      project: process.env.SENTRY_PROJECT,
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      // Même nom de version que src/monitoring.js
+      release: process.env.VERCEL_GIT_COMMIT_SHA
+        ? { name: `scrabble-frontend@${process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 12)}` }
+        : undefined,
+      sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+      telemetry: false,
+    }),
+  ].filter(Boolean),
 })
