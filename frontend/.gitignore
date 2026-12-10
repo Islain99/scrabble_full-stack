@@ -12,7 +12,7 @@ dist
 dist-ssr
 *.local
 
-package-lock.json
+# package-lock.json est versionné : il fige les versions installées (npm ci)
 
 # Editor directories and files
 .vscode/*
