@@ -183,8 +183,15 @@ app.add_middleware(
 if settings.is_production:
     app.add_middleware(
         TrustedHostMiddleware,
-        allowed_hosts=["*.railway.app", "*.vercel.app", "localhost"],
+        allowed_hosts=settings.hosts_list,
     )
+    # Les domaines viennent des variables d'environnement : on signale un oubli
+    # dès le démarrage plutôt que par des 400 / erreurs CORS côté navigateur.
+    if not any(o.startswith("https://") for o in settings.origins_list):
+        logger.warning("ALLOWED_ORIGINS ne contient aucun domaine https : le frontend de production sera bloqué par le CORS.")
+    if settings.hosts_list == ["localhost", "127.0.0.1"]:
+        logger.warning("ALLOWED_HOSTS / RAILWAY_PUBLIC_DOMAIN non définis : toutes les requêtes publiques seront refusées (400).")
+    logger.info("CORS : %s | Hôtes : %s", settings.origins_list, settings.hosts_list)
 
 # ── Routers API v2 ────────────────────────────────────────────────
 

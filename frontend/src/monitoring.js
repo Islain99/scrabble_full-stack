@@ -9,8 +9,9 @@
 //   React, avec la page, le navigateur et l'identifiant interne du joueur.
 //   Jamais son e-mail, son pseudo ni ses jetons (voir scrub).
 
+import { API_BASE_URL as API_BASE } from './config';
+
 const DSN = import.meta.env.VITE_SENTRY_DSN;
-const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
 
 let sentry = null;                 // module @sentry/react une fois chargé
 let pendingUser;                   // undefined = rien à appliquer

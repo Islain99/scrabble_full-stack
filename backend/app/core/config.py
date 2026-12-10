@@ -3,14 +3,29 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from functools import lru_cache
 
 
+def _bare_host(value: str) -> str:
+    """« https://api.exemple.com/ » → « api.exemple.com » (TrustedHost attend un nom d'hôte nu)."""
+    v = value.strip()
+    if "://" in v:
+        v = v.split("://", 1)[1]
+    return v.split("/", 1)[0].strip()
+
+
 class Settings(BaseSettings):
     APP_ENV: str = "development"
+    # Origines CORS (domaines du FRONTEND, ex. Vercel), séparées par des virgules.
+    # Le défaut ne couvre que le dev local et l'app Capacitor : en production,
+    # les domaines Vercel / personnalisés viennent de la variable ALLOWED_ORIGINS.
     ALLOWED_ORIGINS: str = (
-        "http://localhost:5173,http://localhost:3000, http://localhost:8081,"
-        "https://scrabble-full-stack.vercel.app,"
-        "https://scrabble-full-stack-mup1.vercel.app,"
+        "http://localhost:5173,http://localhost:3000,http://localhost:8081,"
         "capacitor://localhost,http://localhost,https://localhost"
     )
+    # Hôtes acceptés par TrustedHostMiddleware (domaines du BACKEND, ex. Railway),
+    # séparés par des virgules. Jokers permis : *.mondomaine.com
+    # Le domaine public Railway (RAILWAY_PUBLIC_DOMAIN, fourni par Railway) est
+    # ajouté automatiquement.
+    ALLOWED_HOSTS: str = "localhost,127.0.0.1"
+    RAILWAY_PUBLIC_DOMAIN: str = ""
     DATABASE_URL: str = ""
     FIREBASE_SERVICE_ACCOUNT_PATH: str = "./firebase-service-account.json"
     FIREBASE_SERVICE_ACCOUNT_JSON: str = ""
@@ -24,7 +39,15 @@ class Settings(BaseSettings):
 
     @property
     def origins_list(self) -> list[str]:
-        return [o.strip() for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+        # rstrip("/") : une origine envoyée par le navigateur n'a jamais de « / » final
+        return [o.strip().rstrip("/") for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def hosts_list(self) -> list[str]:
+        hosts = [_bare_host(h) for h in self.ALLOWED_HOSTS.split(",") if h.strip()]
+        if self.RAILWAY_PUBLIC_DOMAIN:
+            hosts.append(_bare_host(self.RAILWAY_PUBLIC_DOMAIN))
+        return list(dict.fromkeys(h for h in hosts if h))   # sans doublons, ordre conservé
 
     @property
     def admin_emails(self) -> set[str]:

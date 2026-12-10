@@ -1,10 +1,8 @@
 // frontend/src/api/gameService.js
 import axios from 'axios';
+import { API_BASE_URL } from '../config';
 
-const BASE = import.meta.env.VITE_API_BASE_URL
-  || 'https://scrabblefull-stack-production.up.railway.app';
-
-const API_URL = `${BASE}/game`;
+const API_URL = `${API_BASE_URL}/game`;
 
 export const startGame = async (playerNames, difficulty = 'medium', language = 'fr') => {
     try {
@@ -72,4 +70,4 @@ export const abandonGame = async (gameId, playerId) => {
     );
     // Retourne le GameState final (status FINISHED, winner_name = IA)
     return response.data.game_state;
-};
+};
