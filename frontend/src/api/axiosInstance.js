@@ -6,15 +6,12 @@
 import axios from 'axios';
 import { auth } from '../firebase';
 import { signOut } from 'firebase/auth';
-
-const BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8000'; // Défaut pour dev local, à configurer en prod via .env
+import { API_BASE_URL } from '../config';
 
 // ── Instance ──────────────────────────────────────────────────────
 
 export const api = axios.create({
-  baseURL: `${BASE_URL}/api/v2`,
+  baseURL: `${API_BASE_URL}/api/v2`,
   timeout: 15000,
 });
 

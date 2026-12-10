@@ -68,11 +68,17 @@ Dans **Settings → Variables**, ajoute :
 ```
 DATABASE_URL          = (généré automatiquement par Railway)
 APP_ENV               = production
-ALLOWED_ORIGINS       = https://ton-frontend.vercel.app,http://localhost:5173
+ALLOWED_ORIGINS       = https://ton-frontend.com,https://www.ton-frontend.com,http://localhost:5173,capacitor://localhost,http://localhost,https://localhost
+ALLOWED_HOSTS         = api.ton-backend.com,localhost
 
 FIREBASE_SERVICE_ACCOUNT_JSON = {"type":"service_account","project_id":"..."}
 ADMIN_EMAILS          = ton-email@exemple.com   (facultatif : premier administrateur)
 ```
+
+`ALLOWED_ORIGINS` (domaines du frontend) et `ALLOWED_HOSTS` (domaines du backend)
+remplacent les domaines autrefois écrits dans le code. `RAILWAY_PUBLIC_DOMAIN`,
+fourni par Railway, est ajouté automatiquement aux hôtes acceptés. Au démarrage
+en production, les logs affichent les deux listes et signalent un oubli.
 
 `ADMIN_EMAILS` : les comptes dont l'e-mail figure dans la liste deviennent
 administrateurs à leur prochaine connexion (dashboard `#/admin`). Ensuite, les
