@@ -43,7 +43,11 @@ export function stopPresence() {
   if (!current.uid) return Promise.resolve();
   const uid = current.uid;
   current = { uid: null, activity: 'online' };
-  return enqueue(uid, 'offline');
+  // Firebase n'acquitte une écriture qu'une fois le serveur joint : base temps
+  // réel injoignable (réseau filtré, hors ligne) = promesse sans fin, et la
+  // déconnexion du compte restait bloquée. On attend 2 s au plus ; sinon
+  // onDisconnect passera le joueur hors ligne de lui-même.
+  return Promise.race([enqueue(uid, 'offline'), new Promise(resolve => setTimeout(resolve, 2000))]);
 }
 
 /** 'playing' pendant une partie, 'online' sinon. */

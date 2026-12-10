@@ -1,5 +1,5 @@
 // src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
@@ -36,6 +36,7 @@ export function AuthProvider({ children }) {
   const { t, language } = useLanguage();
 
   const clearError = useCallback(() => setError(null), []);
+  const signingUp = useRef(false);   // inscription par e-mail en cours (voir onAuthStateChanged)
 
   const getFreshToken = useCallback(async () => {
     const user = auth.currentUser;
@@ -46,6 +47,13 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setFirebaseUser(user);
+      // Inscription en cours : signUpWithEmail crée le compte avec le pseudo
+      // choisi. Un /auth/login lancé ici en même temps créerait le même compte
+      // (pseudo par défaut) et sa réponse pourrait écraser celle de l'inscription.
+      if (user && signingUp.current) {
+        setLoading(false);
+        return;
+      }
       if (user) {
         try {
           const { user: profile } = await loginUser();
@@ -64,6 +72,7 @@ export function AuthProvider({ children }) {
 
   const signUpWithEmail = useCallback(async (email, password, displayName) => {
     setError(null);
+    signingUp.current = true;
     try {
       const { user } = await createUserWithEmailAndPassword(auth, email, password);
       await firebaseUpdateProfile(user, { displayName });
@@ -72,7 +81,12 @@ export function AuthProvider({ children }) {
       return profile;
     } catch (err) {
       setError(err.code ?? 'unknown');
+      // Compte Firebase créé mais inscription côté serveur ratée : on tente la
+      // synchronisation habituelle, comme le ferait onAuthStateChanged.
+      if (auth.currentUser) loginUser().then(({ user: profile }) => setDbUser(profile)).catch(() => {});
       throw new Error(firebaseErrorMessage(err.code, t));
+    } finally {
+      signingUp.current = false;
     }
   }, [t]);
 
