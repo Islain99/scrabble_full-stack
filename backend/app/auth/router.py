@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from pydantic import BaseModel, ConfigDict, field_validator
 
 from app.core.firebase import verify_firebase_token
@@ -209,6 +210,79 @@ class LoginResponse(BaseModel):
     is_new_user: bool
 
 
+async def _find_user(db: AsyncSession, firebase_uid: str) -> User | None:
+    result = await db.execute(select(User).where(User.firebase_uid == firebase_uid))
+    return result.scalar_one_or_none()
+
+
+def _aware(dt: datetime) -> datetime:
+    """SQLite (tests) renvoie des dates sans fuseau : on les considère en UTC."""
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+def _default_name(decoded: dict) -> str:
+    """Pseudo donné à un compte créé par /login (Google, ou inscription pas encore finie)."""
+    email = decoded.get("email", "")
+    return (decoded.get("name") or email.split("@")[0] or "Joueur")[:64]
+
+
+async def _find_or_create(db: AsyncSession, decoded: dict, display_name: str) -> tuple[User, bool]:
+    """
+    Renvoie (compte, créé ?) pour un jeton Firebase vérifié.
+
+    À l'inscription, le navigateur appelle /login (changement d'état Firebase)
+    et /register presque en même temps : les deux peuvent tenter de créer le
+    même compte. Le second insert viole l'unicité de firebase_uid ; on reprend
+    alors le compte que l'autre requête vient de créer, au lieu d'une erreur 500.
+    """
+    firebase_uid = decoded["uid"]
+    user = await _find_user(db, firebase_uid)
+    if user:
+        return user, False
+
+    email = decoded.get("email", "")
+    result = await db.execute(select(User).where(User.email == email))
+    if result.scalar_one_or_none():
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Un compte avec cet email existe déjà (autre méthode de connexion).",
+        )
+
+    user = User(
+        firebase_uid=firebase_uid,
+        email=email,
+        display_name=display_name,
+        avatar_url=decoded.get("picture"),
+        auth_provider=decoded.get("firebase", {}).get("sign_in_provider", "email"),
+        is_verified=decoded.get("email_verified", False),
+        is_admin=False,
+    )
+    _promote_if_listed(user)
+    await _apply_privacy_defaults(db, user)
+    try:
+        async with db.begin_nested():          # point de sauvegarde : la session reste utilisable
+            db.add(user)
+            await db.flush()
+    except IntegrityError:
+        existing = await _find_user(db, firebase_uid)
+        if existing is None:                   # conflit sur l'email, pas une création simultanée
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT,
+                                detail="Un compte avec cet email existe déjà.")
+        return existing, False
+
+    await db.refresh(user)
+    await _credits_on_login(db, user, new=True)
+    logger.info("Nouvel utilisateur : uid=%s provider=%s", firebase_uid, user.auth_provider)
+    return user, True
+
+
+async def _verify(credentials: HTTPAuthorizationCredentials) -> dict:
+    try:
+        return verify_firebase_token(credentials.credentials)
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token Firebase invalide.")
+
+
 # ── Routes ─────────────────────────────────────────────────────────
 
 @router.post("/register", response_model=LoginResponse, status_code=status.HTTP_201_CREATED)
@@ -218,46 +292,18 @@ async def register(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ):
-    try:
-        decoded = verify_firebase_token(credentials.credentials)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token Firebase invalide.")
-
-    firebase_uid = decoded["uid"]
-    email = decoded.get("email", "")
-    provider = decoded.get("firebase", {}).get("sign_in_provider", "email")
-    avatar_url = decoded.get("picture")
-    email_verified = decoded.get("email_verified", False)
-
-    result = await db.execute(select(User).where(User.firebase_uid == firebase_uid))
-    existing = result.scalar_one_or_none()
-    if existing:
-        existing.last_login_at = datetime.now(timezone.utc)
-        _promote_if_listed(existing)
-        await _credits_on_login(db, existing, new=False)
-        return LoginResponse(user=UserOut.from_user(existing), is_new_user=False)
-
-    result = await db.execute(select(User).where(User.email == email))
-    if result.scalar_one_or_none():
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Un compte avec cet email existe déjà.")
-
-    user = User(
-        firebase_uid=firebase_uid,
-        email=email,
-        display_name=payload.display_name,
-        avatar_url=avatar_url,
-        auth_provider=provider,
-        is_verified=email_verified,
-        is_admin=False,
-    )
-    _promote_if_listed(user)
-    await _apply_privacy_defaults(db, user)
-    db.add(user)
-    await db.flush()
-    await db.refresh(user)
-    await _credits_on_login(db, user, new=True)
-    logger.info("Nouvel utilisateur : uid=%s provider=%s", firebase_uid, provider)
-    return LoginResponse(user=UserOut.from_user(user), is_new_user=True)
+    decoded = await _verify(credentials)
+    user, created = await _find_or_create(db, decoded, payload.display_name)
+    if not created:
+        # Compte créé une seconde plus tôt par /login, avec le pseudo par défaut :
+        # c'est bien cette inscription, on garde le pseudo choisi.
+        fresh = (datetime.now(timezone.utc) - _aware(user.created_at)).total_seconds() < 600
+        if fresh and user.games_played == 0 and user.display_name == _default_name(decoded):
+            user.display_name = payload.display_name
+        user.last_login_at = datetime.now(timezone.utc)
+        _promote_if_listed(user)
+        await _credits_on_login(db, user, new=False)
+    return LoginResponse(user=UserOut.from_user(user), is_new_user=created)
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -266,51 +312,13 @@ async def login(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),
     db: AsyncSession = Depends(get_db),
 ):
-    try:
-        decoded = verify_firebase_token(credentials.credentials)
-    except Exception:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Token invalide.")
-
-    firebase_uid = decoded["uid"]
-    email = decoded.get("email", "")
-    provider = decoded.get("firebase", {}).get("sign_in_provider", "email")
-    avatar_url = decoded.get("picture")
-    email_verified = decoded.get("email_verified", False)
-
-    result = await db.execute(select(User).where(User.firebase_uid == firebase_uid))
-    user = result.scalar_one_or_none()
-
-    if user:
+    decoded = await _verify(credentials)
+    user, created = await _find_or_create(db, decoded, _default_name(decoded))
+    if not created:
         user.last_login_at = datetime.now(timezone.utc)
         _promote_if_listed(user)
         await _credits_on_login(db, user, new=False)
-        return LoginResponse(user=UserOut.from_user(user), is_new_user=False)
-
-    result = await db.execute(select(User).where(User.email == email))
-    if result.scalar_one_or_none():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Un compte avec cet email existe déjà (autre méthode).",
-        )
-
-    display_name = decoded.get("name") or email.split("@")[0]
-    user = User(
-        firebase_uid=firebase_uid,
-        email=email,
-        display_name=display_name,
-        avatar_url=avatar_url,
-        auth_provider=provider,
-        is_verified=email_verified,
-        is_admin=False,
-    )
-    _promote_if_listed(user)
-    await _apply_privacy_defaults(db, user)
-    db.add(user)
-    await db.flush()
-    await db.refresh(user)
-    await _credits_on_login(db, user, new=True)
-    logger.info("Connexion auto-création : uid=%s provider=%s", firebase_uid, provider)
-    return LoginResponse(user=UserOut.from_user(user), is_new_user=True)
+    return LoginResponse(user=UserOut.from_user(user), is_new_user=created)
 
 
 @router.get("/me", response_model=UserOut)

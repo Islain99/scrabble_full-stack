@@ -26,6 +26,23 @@ def init_firebase() -> bool:
     settings = get_settings()
 
     try:
+        # Émulateurs Firebase (tests de bout en bout, dev local) : aucun compte
+        # de service. Le SDK Admin envoie Auth et la base temps réel vers les
+        # émulateurs dès que FIREBASE_*_EMULATOR_HOST sont définis.
+        if os.getenv("FIREBASE_AUTH_EMULATOR_HOST"):
+            if settings.is_production:
+                logger.error("FIREBASE_AUTH_EMULATOR_HOST est défini en production : ignoré.")
+                return False
+            project_id = os.getenv("FIREBASE_PROJECT_ID", "demo-scrabble")
+            firebase_admin.initialize_app(options={
+                "projectId": project_id,
+                "databaseURL": os.getenv("FIREBASE_DATABASE_URL")
+                or f"https://{project_id}-default-rtdb.firebaseio.com",
+            })
+            _initialized = True
+            logger.info("Firebase Admin SDK branché sur les émulateurs (projet %s).", project_id)
+            return True
+
         # Priorité 1 : JSON inline (Railway — variable d'env)
         if settings.FIREBASE_SERVICE_ACCOUNT_JSON:
             cred_dict = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON)

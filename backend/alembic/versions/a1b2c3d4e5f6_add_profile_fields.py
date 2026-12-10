@@ -1,7 +1,7 @@
 """add_profile_fields
 
 Revision ID: a1b2c3d4e5f6
-Revises: 
+Revises: 0000_baseline
 Create Date: 2026-05-25
 
 Ajoute les colonnes : first_name, last_name, age, country, profile_complete
@@ -11,7 +11,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = 'a1b2c3d4e5f6'
-down_revision = None   # ← Remplace par l'ID de ta dernière migration si elle existe
+down_revision = "0000_baseline"   # tables d'origine (voir 0000_baseline.py)
 branch_labels = None
 depends_on = None
 

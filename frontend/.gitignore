@@ -34,3 +34,6 @@ dist-ssr
 
 projet-scrabble-firebase-adminsdk-fbsvc-94e2b501c8.json
 cle.py
+# Tests de bout en bout (Playwright)
+test-results/
+playwright-report/

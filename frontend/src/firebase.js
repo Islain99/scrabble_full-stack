@@ -2,7 +2,7 @@
 // Firebase est déjà dans package.json : "firebase": "^12.13.0"
 // Configure ici avec tes clés Firebase Console > Project Settings > Your apps
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, GoogleAuthProvider } from 'firebase/auth';
 
 const firebaseConfig = {
   apiKey:            import.meta.env.VITE_FIREBASE_API_KEY,
@@ -16,7 +16,13 @@ const firebaseConfig = {
 
 const app = initializeApp(firebaseConfig);
 
+// Émulateurs Firebase (tests de bout en bout, dev local) : activés seulement
+// si VITE_FIREBASE_EMULATORS=true au build. Jamais défini sur Vercel.
+const USE_EMULATORS = import.meta.env.VITE_FIREBASE_EMULATORS === 'true';
+const EMULATOR_HOST = import.meta.env.VITE_FIREBASE_EMULATOR_HOST || '127.0.0.1';
+
 export const auth = getAuth(app);
+if (USE_EMULATORS) connectAuthEmulator(auth, `http://${EMULATOR_HOST}:9099`, { disableWarnings: true });
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
@@ -32,11 +38,15 @@ let rtdbPromise = null;
 export function getRtdb() {
   if (!rtdbPromise) {
     rtdbPromise = import('firebase/database')
-      .then(({ getDatabase, ref, onValue, set, onDisconnect, serverTimestamp }) => ({
-        db: getDatabase(app), ref, onValue,
-        // Présence (lot 4) : seule écriture faite par le navigateur, sous son propre uid
-        set, onDisconnect, serverTimestamp,
-      }))
+      .then(({ getDatabase, connectDatabaseEmulator, ref, onValue, set, onDisconnect, serverTimestamp }) => {
+        const db = getDatabase(app);
+        if (USE_EMULATORS) connectDatabaseEmulator(db, EMULATOR_HOST, 9000);
+        return {
+          db, ref, onValue,
+          // Présence (lot 4) : seule écriture faite par le navigateur, sous son propre uid
+          set, onDisconnect, serverTimestamp,
+        };
+      })
       .catch((err) => {
         rtdbPromise = null;   // nouvel essai possible au prochain appel
         throw err;
