@@ -1,0 +1,443 @@
+# app/billing/service.py
+#
+# Paiements avec Stripe.
+#
+#   - Abonnements : Stripe Checkout (mode subscription), puis le webhook tient le
+#     niveau du joueur à jour (customer.subscription.*). Chaque facture payée
+#     verse les crédits mensuels du niveau (invoice.paid).
+#   - Packs de crédits : Checkout (mode payment) ; les crédits sont versés au
+#     webhook checkout.session.completed, jamais au retour du navigateur.
+#   - Gestion de l'abonnement (carte, résiliation, factures) : portail client Stripe.
+#
+# Les prix (montant, devise, périodicité) vivent dans Stripe ; l'application ne
+# garde que leurs identifiants (price_…). Aucun numéro de carte ne passe par nous.
+from __future__ import annotations
+
+import logging
+import time
+from datetime import datetime, timedelta, timezone
+from typing import Any, Optional
+
+from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.billing.models import CreditPack, Purchase, StripeEvent
+from app.core.config import get_settings
+from app.db.models import User
+from app.economy import service as economy
+from app.economy.models import SubscriptionTier
+
+logger = logging.getLogger(__name__)
+
+# Version des conditions d'utilisation (date du texte, frontend/src/i18n/terms.js)
+TERMS_VERSION = "2026-12-13"
+
+# Un renouvellement peut arriver avec un peu de retard : le niveau reste actif
+# quelques jours après la fin de période, le temps que Stripe confirme le paiement.
+GRACE = timedelta(days=3)
+ACTIVE_STATUSES = {"active", "trialing", "past_due"}
+ENDED_STATUSES = {"canceled", "unpaid", "incomplete_expired"}
+
+
+class BillingError(Exception):
+    """Erreur à montrer au joueur (message en français, code HTTP)."""
+
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+# ── Client Stripe ─────────────────────────────────────────────────
+
+_client = None
+_client_key = None
+
+
+def enabled() -> bool:
+    return bool(get_settings().STRIPE_SECRET_KEY)
+
+
+def client():
+    """Client Stripe (httpx : appels asynchrones). Remplacé dans les tests."""
+    global _client, _client_key
+    key = get_settings().STRIPE_SECRET_KEY
+    if not key:
+        raise BillingError("Les paiements ne sont pas configurés.", 503)
+    if _client is None or _client_key != key:
+        import stripe
+        _client = stripe.StripeClient(key, http_client=stripe.HTTPXClient())
+        _client_key = key
+    return _client
+
+
+def _get(obj: Any, *path: str, default=None):
+    """Lecture sûre dans un objet Stripe (dict imbriqués)."""
+    cur = obj
+    for key in path:
+        if cur is None:
+            return default
+        try:
+            cur = cur[key]
+        except (KeyError, TypeError, IndexError):
+            return default
+    return default if cur is None else cur
+
+
+def _ts(value: Optional[int]) -> Optional[datetime]:
+    return datetime.fromtimestamp(int(value), tz=timezone.utc) if value else None
+
+
+def _aware(dt: Optional[datetime]) -> Optional[datetime]:
+    return dt if dt is None or dt.tzinfo else dt.replace(tzinfo=timezone.utc)
+
+
+# ── Prix affichés (lus dans Stripe, gardés 10 minutes) ────────────
+
+_price_cache: dict[str, tuple[float, dict]] = {}
+PRICE_TTL = 600
+
+
+async def price_info(price_ids: list[str]) -> dict[str, dict]:
+    """{price_id: {amount, currency, interval}} ; un prix introuvable est omis."""
+    out: dict[str, dict] = {}
+    now = time.monotonic()
+    for pid in {p for p in price_ids if p}:
+        hit = _price_cache.get(pid)
+        if hit and now - hit[0] < PRICE_TTL:
+            out[pid] = hit[1]
+            continue
+        try:
+            price = await client().v1.prices.retrieve_async(pid)
+        except Exception as exc:                  # prix supprimé, clé de test ↔ prod…
+            logger.warning("Prix Stripe %s illisible : %s", pid, exc)
+            continue
+        if not _get(price, "active", default=True):
+            continue
+        info = {
+            "amount": _get(price, "unit_amount", default=0),
+            "currency": str(_get(price, "currency", default="cad")).upper(),
+            "interval": _get(price, "recurring", "interval"),
+        }
+        _price_cache[pid] = (now, info)
+        out[pid] = info
+    return out
+
+
+def clear_price_cache() -> None:
+    _price_cache.clear()
+
+
+# ── Checkout et portail ───────────────────────────────────────────
+
+def _locale(language: Optional[str]) -> str:
+    return "en" if (language or "").startswith("en") else "fr-CA"
+
+
+async def ensure_customer(db: AsyncSession, user: User) -> str:
+    if user.stripe_customer_id:
+        return user.stripe_customer_id
+    customer = await client().v1.customers.create_async(params={
+        "email": user.email,
+        "metadata": {"user_id": str(user.id)},
+    })
+    user.stripe_customer_id = customer["id"]
+    await db.flush()
+    return user.stripe_customer_id
+
+
+def _return_urls() -> tuple[str, str]:
+    base = get_settings().public_app_url
+    return f"{base}/#/shop?checkout=success", f"{base}/#/shop?checkout=canceled"
+
+
+def _accept_terms(user: User, version: str) -> None:
+    if version != TERMS_VERSION:
+        raise BillingError("Accepte les conditions d'utilisation à jour avant de payer.", 409)
+    user.terms_accepted_version = TERMS_VERSION
+    user.terms_accepted_at = datetime.now(timezone.utc)
+
+
+def _common_params(user: User, customer: str, language: Optional[str]) -> dict:
+    success, cancel = _return_urls()
+    params: dict[str, Any] = {
+        "customer": customer,
+        "client_reference_id": str(user.id),
+        "success_url": success,
+        "cancel_url": cancel,
+        "locale": _locale(language),
+        "allow_promotion_codes": True,
+    }
+    if get_settings().STRIPE_AUTOMATIC_TAX:
+        params["automatic_tax"] = {"enabled": True}
+        params["customer_update"] = {"address": "auto", "name": "auto"}
+        params["billing_address_collection"] = "required"
+    return params
+
+
+def has_active_subscription(user: User) -> bool:
+    return bool(user.stripe_subscription_id) and (user.stripe_status in ACTIVE_STATUSES)
+
+
+async def checkout_subscription(db: AsyncSession, user: User, tier: SubscriptionTier, interval: str,
+                                terms_version: str, language: Optional[str]) -> str:
+    price = tier.stripe_price_yearly if interval == "year" else tier.stripe_price_monthly
+    if tier.is_default or not price:
+        raise BillingError("Ce niveau n'est pas en vente pour cette période.", 404)
+    if has_active_subscription(user):
+        raise BillingError("Tu as déjà un abonnement : change de niveau depuis « Gérer mon abonnement ».", 409)
+    _accept_terms(user, terms_version)
+    customer = await ensure_customer(db, user)
+    meta = {"user_id": str(user.id), "tier_id": str(tier.id), "kind": "subscription"}
+    params = _common_params(user, customer, language) | {
+        "mode": "subscription",
+        "line_items": [{"price": price, "quantity": 1}],
+        "metadata": meta,
+        "subscription_data": {"metadata": meta},
+    }
+    session = await client().v1.checkout.sessions.create_async(params=params)
+    return session["url"]
+
+
+async def checkout_credits(db: AsyncSession, user: User, pack: CreditPack, terms_version: str,
+                           language: Optional[str]) -> str:
+    if not pack.active:
+        raise BillingError("Ce pack n'est plus en vente.", 404)
+    _accept_terms(user, terms_version)
+    customer = await ensure_customer(db, user)
+    params = _common_params(user, customer, language) | {
+        "mode": "payment",
+        "line_items": [{"price": pack.stripe_price_id, "quantity": 1}],
+        "metadata": {"user_id": str(user.id), "pack_id": str(pack.id), "kind": "credits"},
+        "invoice_creation": {"enabled": True},          # reçu PDF envoyé par Stripe
+    }
+    session = await client().v1.checkout.sessions.create_async(params=params)
+    return session["url"]
+
+
+async def portal_url(db: AsyncSession, user: User) -> str:
+    if not user.stripe_customer_id:
+        raise BillingError("Aucun achat enregistré pour ce compte.", 404)
+    base = get_settings().public_app_url
+    session = await client().v1.billing_portal.sessions.create_async(params={
+        "customer": user.stripe_customer_id,
+        "return_url": f"{base}/#/shop",
+    })
+    return session["url"]
+
+
+async def cancel_subscription(subscription_id: Optional[str]) -> None:
+    """Suppression du compte : l'abonnement s'arrête tout de suite (aucun nouveau prélèvement)."""
+    if not subscription_id or not enabled():
+        return
+    try:
+        await client().v1.subscriptions.cancel_async(subscription_id)
+        logger.info("Abonnement Stripe %s résilié (suppression du compte)", subscription_id)
+    except Exception as exc:
+        logger.error("Résiliation Stripe de %s impossible : %s", subscription_id, exc)
+
+
+# ── Webhook ───────────────────────────────────────────────────────
+
+async def _user_for(db: AsyncSession, obj: dict) -> Optional[User]:
+    user_id = _get(obj, "metadata", "user_id") or _get(obj, "client_reference_id")
+    if user_id and str(user_id).isdigit():
+        user = await db.get(User, int(user_id))
+        if user:
+            return user
+    customer = _get(obj, "customer")
+    if isinstance(customer, dict):
+        customer = customer.get("id")
+    if customer:
+        return (await db.execute(select(User).where(User.stripe_customer_id == customer))).scalar_one_or_none()
+    return None
+
+
+async def _tier_for_price(db: AsyncSession, price_id: Optional[str]) -> tuple[Optional[SubscriptionTier], int]:
+    """(niveau, mois couverts) pour un prix récurrent."""
+    if not price_id:
+        return None, 1
+    tier = (await db.execute(select(SubscriptionTier).where(or_(
+        SubscriptionTier.stripe_price_monthly == price_id,
+        SubscriptionTier.stripe_price_yearly == price_id,
+    )))).scalars().first()
+    if tier is None:
+        return None, 1
+    return tier, 12 if tier.stripe_price_yearly == price_id else 1
+
+
+def _subscription_price(sub: dict) -> Optional[str]:
+    return _get(sub, "items", "data", 0, "price", "id")
+
+
+def _period_end(sub: dict) -> Optional[datetime]:
+    # Depuis l'API 2025-03, la fin de période est portée par chaque élément
+    return _ts(_get(sub, "items", "data", 0, "current_period_end") or _get(sub, "current_period_end"))
+
+
+async def sync_subscription(db: AsyncSession, sub: dict) -> None:
+    user = await _user_for(db, sub)
+    if user is None:
+        logger.warning("Abonnement %s : joueur introuvable", _get(sub, "id"))
+        return
+    sub_id, status = _get(sub, "id"), _get(sub, "status")
+    if not user.stripe_customer_id and _get(sub, "customer"):
+        user.stripe_customer_id = _get(sub, "customer")
+
+    tier, _months = await _tier_for_price(db, _subscription_price(sub))
+    if status in ACTIVE_STATUSES:
+        if tier is None:
+            logger.error("Abonnement %s : prix %s relié à aucun niveau", sub_id, _subscription_price(sub))
+            return
+        end = _period_end(sub)
+        user.tier_id = tier.id
+        user.tier_expires_at = end + GRACE if end else None
+        user.tier_source = "stripe"
+        user.stripe_subscription_id = sub_id
+        user.stripe_status = status
+        user.stripe_cancel_at_period_end = bool(_get(sub, "cancel_at_period_end", default=False))
+    elif user.stripe_subscription_id in (None, sub_id):
+        # Seul l'abonnement en cours du joueur peut lui retirer son niveau
+        user.stripe_subscription_id = sub_id
+        user.stripe_status = status
+        user.stripe_cancel_at_period_end = False
+        if status in ENDED_STATUSES and user.tier_source == "stripe":
+            user.tier_id = None
+            user.tier_expires_at = None
+            user.tier_source = None
+
+
+async def _record_purchase(db: AsyncSession, user: User, **fields) -> Optional[Purchase]:
+    """Enregistre un achat ; None s'il l'est déjà (même référence Stripe)."""
+    if (await db.execute(select(Purchase).where(Purchase.stripe_ref == fields["stripe_ref"]))).scalar_one_or_none():
+        return None
+    purchase = Purchase(user_id=user.id, **fields)
+    try:
+        async with db.begin_nested():
+            db.add(purchase)
+            await db.flush()
+    except IntegrityError:
+        return None
+    return purchase
+
+
+async def _credits_paid(db: AsyncSession, session: dict) -> None:
+    """Pack de crédits payé : achat enregistré, crédits versés (une seule fois)."""
+    if _get(session, "payment_status") not in ("paid", "no_payment_required"):
+        return                                    # paiement différé : checkout.session.async_payment_succeeded
+    user = await _user_for(db, session)
+    pack_id = _get(session, "metadata", "pack_id")
+    pack = await db.get(CreditPack, int(pack_id)) if pack_id and str(pack_id).isdigit() else None
+    if user is None or pack is None:
+        logger.error("Session %s : joueur ou pack introuvable", _get(session, "id"))
+        return
+    purchase = await _record_purchase(
+        db, user, kind="credits", stripe_ref=_get(session, "id"),
+        stripe_payment_intent=_get(session, "payment_intent"),
+        description=pack.name_fr, amount=_get(session, "amount_total", default=0),
+        currency=str(_get(session, "currency", default="cad")).upper(), credits=pack.credits, pack_id=pack.id,
+    )
+    if purchase is not None:
+        await economy.apply(db, user, pack.credits, "purchase", ref=_get(session, "id"), note=pack.name_fr)
+        logger.info("Pack %s payé par le joueur %d (+%d crédits)", pack.slug, user.id, pack.credits)
+
+
+def _invoice_subscription(inv: dict) -> Optional[str]:
+    return (_get(inv, "subscription")
+            or _get(inv, "parent", "subscription_details", "subscription"))
+
+
+def _invoice_price(inv: dict) -> Optional[str]:
+    line = _get(inv, "lines", "data", 0)
+    return _get(line, "price", "id") or _get(line, "pricing", "price_details", "price")
+
+
+async def _invoice_paid(db: AsyncSession, inv: dict) -> None:
+    """Facture d'abonnement payée : achat enregistré et crédits du mois (ou de l'année)."""
+    if not _invoice_subscription(inv):
+        return                                    # facture d'un pack : déjà traité par Checkout
+    user = await _user_for(db, inv)
+    if user is None:
+        logger.warning("Facture %s : joueur introuvable", _get(inv, "id"))
+        return
+    amount = _get(inv, "amount_paid", default=0)
+    tier, months = await _tier_for_price(db, _invoice_price(inv))
+    credits = (tier.monthly_credits * months) if (tier and amount > 0) else 0
+    purchase = await _record_purchase(
+        db, user, kind="subscription", stripe_ref=_get(inv, "id"),
+        stripe_payment_intent=_get(inv, "payment_intent"),
+        description=(tier.name_fr if tier else "Abonnement") + (" (annuel)" if months == 12 else " (mensuel)"),
+        amount=amount, currency=str(_get(inv, "currency", default="cad")).upper(), credits=credits,
+    )
+    if purchase is not None and credits:
+        await economy.apply(db, user, credits, "sub_credits", ref=_get(inv, "id"),
+                            note=f"{tier.name_fr} — {months} mois")
+
+
+async def _refunded(db: AsyncSession, charge: dict) -> None:
+    """Remboursement complet : achat marqué remboursé ; les crédits d'un pack sont retirés si possible."""
+    if not _get(charge, "refunded"):
+        return                                    # remboursement partiel : traité à la main
+    pi = _get(charge, "payment_intent")
+    purchase = (await db.execute(select(Purchase).where(Purchase.stripe_payment_intent == pi))).scalar_one_or_none() if pi else None
+    if purchase is None or purchase.status == "refunded":
+        return
+    purchase.status = "refunded"
+    user = await db.get(User, purchase.user_id)
+    if user and purchase.credits:
+        take = min(purchase.credits, user.credits or 0)
+        if take:
+            await economy.apply(db, user, -take, "refund", ref=f"purchase-{purchase.id}",
+                                note="Remboursement : " + purchase.description)
+
+
+async def handle_event(db: AsyncSession, event: dict) -> bool:
+    """Traite un événement vérifié. False s'il a déjà été traité."""
+    event_id, kind = event["id"], event["type"]
+    try:
+        async with db.begin_nested():
+            db.add(StripeEvent(id=event_id, type=kind))
+            await db.flush()
+    except IntegrityError:
+        return False
+
+    obj = _get(event, "data", "object", default={})
+    if kind in ("checkout.session.completed", "checkout.session.async_payment_succeeded"):
+        if _get(obj, "mode") == "payment":
+            await _credits_paid(db, obj)
+        elif _get(obj, "mode") == "subscription" and _get(obj, "subscription"):
+            user = await _user_for(db, obj)
+            if user and not user.stripe_customer_id:
+                user.stripe_customer_id = _get(obj, "customer")
+            # Le niveau s'affiche sans attendre customer.subscription.created
+            try:
+                sub = await client().v1.subscriptions.retrieve_async(_get(obj, "subscription"))
+                await sync_subscription(db, sub)
+            except BillingError:
+                raise
+            except Exception as exc:
+                logger.warning("Abonnement %s non relu : %s", _get(obj, "subscription"), exc)
+    elif kind in ("customer.subscription.created", "customer.subscription.updated",
+                  "customer.subscription.deleted", "customer.subscription.paused",
+                  "customer.subscription.resumed"):
+        await sync_subscription(db, obj)
+    elif kind == "invoice.paid":
+        await _invoice_paid(db, obj)
+    elif kind == "charge.refunded":
+        await _refunded(db, obj)
+    return True
+
+
+# ── Lecture pour le joueur ────────────────────────────────────────
+
+def subscription_view(user: User) -> dict:
+    expires = _aware(user.tier_expires_at)
+    renews = (expires - GRACE) if (expires and user.tier_source == "stripe") else expires
+    return {
+        "tier_id": user.effective_tier_id(),
+        "source": user.tier_source if user.effective_tier_id() else None,
+        "status": user.stripe_status,
+        "cancel_at_period_end": bool(user.stripe_cancel_at_period_end),
+        "period_end": renews,
+        "can_manage": bool(user.stripe_customer_id),
+    }

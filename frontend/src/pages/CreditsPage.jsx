@@ -67,6 +67,7 @@ export default function CreditsPage() {
         <PageHeader title={t('eco_title')} subtitle={t('eco_subtitle')} />
 
         {!rules.enabled && <p className="st-note" data-tone="warn">{t('eco_disabled')}</p>}
+        <p className="cr-shop-link"><a className="acc-link" href="#/shop">{t('shop_link')}</a></p>
 
         <div className="cr-top">
           <Card>

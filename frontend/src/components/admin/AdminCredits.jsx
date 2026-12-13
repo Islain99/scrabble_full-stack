@@ -9,10 +9,12 @@ import { useEconomy } from '../../context/EconomyContext';
 import { getAllTransactions, getEconomyAdmin, resetEconomyRules, saveEconomyRules } from '../../api/adminService';
 import { RetroButton, Spinner } from '../ui';
 import { errorOf, formatDate, formatNumber } from './adminUtils';
+import AdminPacks from './AdminPacks';
 
 const DIFFS = ['beginner', 'easy', 'medium', 'hard_minus', 'hard'];
 const PALETTES = ['vintage', 'classique', 'ocean', 'bordeaux', 'ardoise', 'lavande', 'foret', 'terracotta', 'tournesol', 'contraste'];
-const KINDS = ['signup', 'daily', 'solo_win', 'mp_win', 'mp_draw', 'mp_loss', 'hint', 'unlock', 'admin_grant', 'admin_debit'];
+const KINDS = ['signup', 'daily', 'solo_win', 'mp_win', 'mp_draw', 'mp_loss', 'hint', 'unlock', 'admin_grant', 'admin_debit',
+  'purchase', 'sub_credits', 'refund'];
 const PAGE = 50;
 
 function Num({ label, value, onChange, hint, max = 100000 }) {
@@ -223,6 +225,7 @@ export default function AdminCredits() {
         </fieldset>
       </section>
 
+      <AdminPacks t={t} language={language} />
       <Ledger t={t} language={language} />
 
       <div className="adm-panel adm-reset">

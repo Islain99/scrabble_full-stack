@@ -16,6 +16,7 @@ from app.db.database import get_db
 from app.db.models import GameHistory, User
 from app.economy import service as economy
 from app.economy.models import CreditTransaction, SubscriptionTier, UserUnlock
+from app.billing.models import CreditPack, Purchase
 from app.chat.models import Conversation, ConversationMember, Message, MessageReport
 from app.friends.models import Friendship, UserBlock
 from app.solo.models import SoloGame
@@ -33,7 +34,7 @@ async def sqlite_db():
 
     engine = create_async_engine("sqlite+aiosqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     async with engine.begin() as conn:
-        for model in (SubscriptionTier, User, CreditTransaction, UserUnlock, GameHistory, SoloGame,
+        for model in (SubscriptionTier, User, CreditTransaction, UserUnlock, Purchase, CreditPack, GameHistory, SoloGame,
                       AdminAction, AppConfig, Conversation, ConversationMember, Message, MessageReport,
                       Friendship, UserBlock):
             await conn.run_sync(model.__table__.create)

@@ -185,6 +185,7 @@ export default function RegisterPage() {
         <p className="acc-consent">
           {t('register_privacy_notice')}{' '}
           <a className="acc-link" href="#/privacy">{t('acc_privacy_link')}</a>
+          {' · '}<a className="acc-link" href="#/terms">{t('shop_terms_link')}</a>
         </p>
 
         {/* Lien connexion */}

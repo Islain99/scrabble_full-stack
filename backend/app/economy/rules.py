@@ -64,4 +64,5 @@ EARN_KINDS = ("signup", "daily", "solo_win", "mp_win", "mp_draw", "mp_loss")
 GAME_KINDS = ("solo_win", "mp_win", "mp_draw", "mp_loss")     # soumis au plafond quotidien
 SPEND_KINDS = ("hint", "unlock")
 ADMIN_KINDS = ("admin_grant", "admin_debit")
-ALL_KINDS = EARN_KINDS + SPEND_KINDS + ADMIN_KINDS
+PAID_KINDS = ("purchase", "sub_credits", "refund")             # paiements Stripe
+ALL_KINDS = EARN_KINDS + SPEND_KINDS + ADMIN_KINDS + PAID_KINDS

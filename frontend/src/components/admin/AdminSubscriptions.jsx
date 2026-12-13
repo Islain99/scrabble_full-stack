@@ -2,6 +2,7 @@
 // Dashboard › Abonnements (lot A3) : niveaux (nom FR/EN, description, couleur,
 // badge, ordre), le niveau par défaut, et le nombre d'abonnés de chacun.
 // L'attribution à un joueur se fait depuis sa fiche (Joueurs › fiche).
+// Vente : identifiants des prix Stripe (mensuel, annuel) et crédits versés chaque mois payé.
 
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
@@ -11,11 +12,22 @@ import { RetroButton, Spinner } from '../ui';
 import TierBadge from '../TierBadge';
 import { errorOf, formatNumber, goAdmin } from './adminUtils';
 
-const EMPTY = { slug: '', name_fr: '', name_en: '', description_fr: '', description_en: '', color: '#c9a227', badge: '⭐', sort_order: 10 };
+const EMPTY = {
+  slug: '', name_fr: '', name_en: '', description_fr: '', description_en: '', color: '#c9a227', badge: '⭐', sort_order: 10,
+  stripe_price_monthly: '', stripe_price_yearly: '', monthly_credits: 0,
+};
+const NUMERIC = new Set(['sort_order', 'monthly_credits']);
+const PRICE_PATTERN = 'price_[A-Za-z0-9]{6,58}';
+// Valeurs du serveur → formulaire (un prix absent devient un champ vide)
+const toForm = (tier) => ({
+  ...EMPTY, ...tier,
+  stripe_price_monthly: tier.stripe_price_monthly ?? '', stripe_price_yearly: tier.stripe_price_yearly ?? '',
+  monthly_credits: tier.monthly_credits ?? 0,
+});
 
 function TierForm({ initial, isNew, onSave, onCancel, busy, t }) {
   const [form, setForm] = useState(initial);
-  const set = (k) => (e) => setForm(f => ({ ...f, [k]: k === 'sort_order' ? Number(e.target.value) : e.target.value }));
+  const set = (k) => (e) => setForm(f => ({ ...f, [k]: NUMERIC.has(k) ? Number(e.target.value) : e.target.value }));
   const preview = { ...form, badge: form.badge || '' };
   const submit = (e) => {
     e.preventDefault();
@@ -46,6 +58,23 @@ function TierForm({ initial, isNew, onSave, onCancel, busy, t }) {
         <label className="adm-field adm-tier-wide"><span className="adm-field-label">{t('adm_tier_desc_en')}</span>
           <input className="adm-input" value={form.description_en} maxLength={300} onChange={set('description_en')} /></label>
       </div>
+      {!form.is_default && (
+        <fieldset className="adm-fieldset">
+          <legend className="adm-field-label">{t('adm_tier_sale')}</legend>
+          <div className="adm-tier-grid">
+            <label className="adm-field"><span className="adm-field-label">{t('adm_tier_price_month')}</span>
+              <input className="adm-input" value={form.stripe_price_monthly} pattern={PRICE_PATTERN} placeholder="price_…"
+                     title={t('adm_tier_price_hint')} onChange={set('stripe_price_monthly')} /></label>
+            <label className="adm-field"><span className="adm-field-label">{t('adm_tier_price_year')}</span>
+              <input className="adm-input" value={form.stripe_price_yearly} pattern={PRICE_PATTERN} placeholder="price_…"
+                     title={t('adm_tier_price_hint')} onChange={set('stripe_price_yearly')} /></label>
+            <label className="adm-field"><span className="adm-field-label">{t('adm_tier_monthly_credits')}</span>
+              <input type="number" className="adm-input adm-input--sm" value={form.monthly_credits} min={0} max={1000000}
+                     onChange={set('monthly_credits')} /></label>
+          </div>
+          <p className="adm-hint">{t('adm_tier_sale_hint')}</p>
+        </fieldset>
+      )}
       <div className="adm-actions" style={{ alignItems: 'center' }}>
         <span className="adm-hint">{t('adm_tier_preview')}</span>
         <TierBadge tier={preview} withName />
@@ -109,7 +138,7 @@ export default function AdminSubscriptions() {
         {tiers.map(tier => (
           <section key={tier.id} className="adm-panel adm-tier" style={{ '--tier-color': tier.color }}>
             {editing === tier.id ? (
-              <TierForm initial={{ ...EMPTY, ...tier }} busy={busy} t={t}
+              <TierForm initial={toForm(tier)} busy={busy} t={t}
                         onCancel={() => setEditing(null)}
                         onSave={patch => run(() => updateTier(tier.id, patch), 'adm_tier_saved')} />
             ) : (
@@ -124,6 +153,18 @@ export default function AdminSubscriptions() {
                   {tier.is_default && <span className="adm-tier-default">{t('adm_tier_default')}</span>}
                 </div>
                 <p className="acc-text adm-tier-desc">{(language === 'en' ? tier.description_en : tier.description_fr) || '—'}</p>
+                {!tier.is_default && (
+                  <p className="adm-hint">
+                    {tier.stripe_price_monthly || tier.stripe_price_yearly
+                      ? t('adm_tier_on_sale', {
+                        periods: [tier.stripe_price_monthly && t('adm_tier_period_month'), tier.stripe_price_yearly && t('adm_tier_period_year')]
+                          .filter(Boolean).join(' + '),
+                        credits: formatNumber(tier.monthly_credits ?? 0, language),
+                        paying: formatNumber(tier.paying ?? 0, language),
+                      })
+                      : t('adm_tier_not_on_sale')}
+                  </p>
+                )}
                 <div className="adm-actions" style={{ alignItems: 'center' }}>
                   <button type="button" className="adm-link" onClick={() => goAdmin(tier.is_default ? 'users?tier=default' : `users?tier=${tier.id}`)}>
                     {t('adm_tier_users', { count: formatNumber(tier.users, language) })}

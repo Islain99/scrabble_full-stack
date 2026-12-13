@@ -36,11 +36,25 @@ class Settings(BaseSettings):
     SENTRY_DSN: str = ""
     SENTRY_ENVIRONMENT: str = ""          # vide = APP_ENV
     SENTRY_TRACES_SAMPLE_RATE: float | None = None   # vide = 0.1 en production, 1.0 ailleurs
+    # Paiements (Stripe). Clé secrète vide = boutique désactivée.
+    STRIPE_SECRET_KEY: str = ""
+    STRIPE_WEBHOOK_SECRET: str = ""
+    # Calcul automatique des taxes par Stripe Tax (à activer dans Stripe d'abord)
+    STRIPE_AUTOMATIC_TAX: bool = False
+    # Adresse du site (retour après paiement). Vide = première origine https d'ALLOWED_ORIGINS.
+    PUBLIC_APP_URL: str = ""
 
     @property
     def origins_list(self) -> list[str]:
         # rstrip("/") : une origine envoyée par le navigateur n'a jamais de « / » final
         return [o.strip().rstrip("/") for o in self.ALLOWED_ORIGINS.split(",") if o.strip()]
+
+    @property
+    def public_app_url(self) -> str:
+        if self.PUBLIC_APP_URL.strip():
+            return self.PUBLIC_APP_URL.strip().rstrip("/")
+        https = [o for o in self.origins_list if o.startswith("https://")]
+        return https[0] if https else "http://localhost:5173"
 
     @property
     def hosts_list(self) -> list[str]:
