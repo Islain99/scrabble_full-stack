@@ -94,3 +94,9 @@ export const deleteAnnouncement = async (id) => { await api.delete(`/admin/annou
 
 // ── Suivi des erreurs : erreur volontaire côté serveur ───────────────────
 export const triggerServerSentryTest = () => api.post('/admin/debug/sentry-test');
+
+// ── Paiements : packs de crédits ─────────────────────────────────────────
+export const getAdminPacks = () => api.get('/admin/packs').then(r => r.data);
+export const createPack = (pack) => api.post('/admin/packs', pack).then(r => r.data);
+export const updatePack = (id, patch) => api.patch(`/admin/packs/${id}`, patch).then(r => r.data);
+export const deletePack = (id) => api.delete(`/admin/packs/${id}`).then(r => r.data);

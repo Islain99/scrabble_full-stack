@@ -104,6 +104,18 @@ class User(Base):
     credits: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     # Dernier jour (UTC) où le bonus de connexion quotidienne a été versé
     last_daily_credit_on: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    # Origine du niveau : admin (attribué à la main) | stripe (abonnement payé)
+    tier_source: Mapped[str | None] = mapped_column(String(8), nullable=True)
+
+    # ── Paiements Stripe ───────────────────────────────────────────
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), unique=True, nullable=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    # active | trialing | past_due | canceled | unpaid | incomplete…
+    stripe_status: Mapped[str | None] = mapped_column(String(24), nullable=True)
+    stripe_cancel_at_period_end: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False)
+    # Conditions d'utilisation acceptées (version = date du texte)
+    terms_accepted_version: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     def effective_tier_id(self, now: datetime | None = None) -> int | None:
         """Niveau en vigueur ; None = niveau par défaut (aucun, ou abonnement expiré)."""
@@ -211,3 +223,4 @@ class GameHistory(Base):
 
 # Lot A3 : tables référencées par users (tier_id) — enregistrées dans les métadonnées
 from app.economy import models as _economy_models  # noqa: E402,F401
+from app.billing import models as _billing_models  # noqa: E402,F401  — paiements Stripe

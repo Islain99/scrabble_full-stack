@@ -25,6 +25,7 @@
 import { admin } from './admin.js';   // dashboard administrateur (adm_*)
 import { economy } from './economy.js';   // crédits, abonnements, indices (lot A3)
 import { a4 } from './a4.js';   // messagerie, profil, annonces (lot A4)
+import { shop } from './shop.js';   // boutique, paiements Stripe, CGU
 
 export const translations = {
 
@@ -697,7 +698,7 @@ export const translations = {
     acc_delete_confirm:        'Supprimer mon compte',
     acc_delete_failed:         'La suppression a échoué. Réessayez.',
     acc_deleted:               'Votre compte a été supprimé. Merci d\'avoir joué !',
-    register_privacy_notice:   'En créant un compte, vous acceptez notre politique de confidentialité.',
+    register_privacy_notice:   'En créant un compte, vous acceptez nos conditions d\'utilisation et notre politique de confidentialité.',
     msg_privacy_note:          'Les messages ne sont pas chiffrés de bout en bout ; un administrateur lit les messages signalés.',
     msg_privacy_more:          'En savoir plus',
 
@@ -734,6 +735,7 @@ export const translations = {
     ...admin.fr,
     ...economy.fr,
     ...a4.fr,
+    ...shop.fr,
   },
 
   // ════════════════════════════════════════════════════════════════
@@ -1405,7 +1407,7 @@ export const translations = {
     acc_delete_confirm:        'Delete my account',
     acc_delete_failed:         'Deletion failed. Please try again.',
     acc_deleted:               'Your account has been deleted. Thanks for playing!',
-    register_privacy_notice:   'By creating an account, you agree to our privacy policy.',
+    register_privacy_notice:   'By creating an account, you agree to our terms of use and privacy policy.',
     msg_privacy_note:          'Messages are not end-to-end encrypted; an administrator reads reported messages.',
     msg_privacy_more:          'Learn more',
 
@@ -1441,6 +1443,7 @@ export const translations = {
     ...admin.en,
     ...economy.en,
     ...a4.en,
+    ...shop.en,
   },
 };
 

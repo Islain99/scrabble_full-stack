@@ -1,0 +1,322 @@
+# tests/test_billing.py — paiements Stripe (client Stripe simulé, webhooks signés)
+import hashlib
+import hmac
+import json
+import time
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+
+import pytest
+from sqlalchemy import func, select
+
+from app.appconfig.models import AppConfig
+from app.auth.dependencies import get_current_user
+from app.billing import router as billing_router
+from app.billing import service
+from app.billing.models import CreditPack, Purchase, StripeEvent
+from app.core.config import get_settings
+from app.db import database as db
+from app.db.models import User
+from app.economy.models import CreditTransaction, SubscriptionTier, UserUnlock
+
+pytestmark = pytest.mark.anyio
+
+API = "/api/v2/billing"
+SECRET = "whsec_test"
+NOW = int(time.time())
+
+
+# ── Base SQLite et faux Stripe ────────────────────────────────────
+
+@pytest.fixture
+async def sessions():
+    from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+    from sqlalchemy.pool import StaticPool
+
+    engine = create_async_engine("sqlite+aiosqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    import app.main  # noqa: F401 — enregistre tous les modèles
+    from app.db.database import Base
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.create_all)
+    previous = db.AsyncSessionLocal
+    db.AsyncSessionLocal = async_sessionmaker(engine, expire_on_commit=False)
+    async with db.AsyncSessionLocal() as s, s.begin():
+        s.add_all([
+            SubscriptionTier(id=1, slug="free", name_fr="Gratuit", name_en="Free", is_default=True),
+            SubscriptionTier(id=2, slug="gold", name_fr="Or", name_en="Gold", badge="★",
+                             stripe_price_monthly="price_gold_m", stripe_price_yearly="price_gold_y", monthly_credits=100),
+            CreditPack(id=1, slug="p500", name_fr="500 crédits", name_en="500 credits", credits=500,
+                       stripe_price_id="price_pack_500"),
+            User(id=1, firebase_uid="u1", email="joueur@test.dev", display_name="Joueur", credits=10),
+        ])
+    try:
+        yield db.AsyncSessionLocal
+    finally:
+        db.AsyncSessionLocal = previous
+        await engine.dispose()
+
+
+class _Recorder:
+    def __init__(self, result):
+        self.calls, self.result = [], result
+
+    async def __call__(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
+        return self.result(*args, **kwargs) if callable(self.result) else self.result
+
+
+PRICES = {
+    "price_gold_m": {"id": "price_gold_m", "unit_amount": 499, "currency": "cad", "active": True, "recurring": {"interval": "month"}},
+    "price_gold_y": {"id": "price_gold_y", "unit_amount": 4999, "currency": "cad", "active": True, "recurring": {"interval": "year"}},
+    "price_pack_500": {"id": "price_pack_500", "unit_amount": 299, "currency": "cad", "active": True, "recurring": None},
+}
+
+
+def _subscription(status="active", price="price_gold_m", sub_id="sub_1", cancel=False):
+    return {"id": sub_id, "object": "subscription", "status": status, "customer": "cus_1",
+            "cancel_at_period_end": cancel, "metadata": {"user_id": "1"},
+            "items": {"data": [{"price": {"id": price}, "current_period_end": NOW + 30 * 86400}]}}
+
+
+@pytest.fixture
+def fake_stripe(monkeypatch, sessions):
+    fake = SimpleNamespace(v1=SimpleNamespace(
+        prices=SimpleNamespace(retrieve_async=_Recorder(lambda pid: PRICES[pid])),
+        customers=SimpleNamespace(create_async=_Recorder({"id": "cus_1"})),
+        checkout=SimpleNamespace(sessions=SimpleNamespace(create_async=_Recorder({"url": "https://checkout.stripe.test/s"}))),
+        billing_portal=SimpleNamespace(sessions=SimpleNamespace(create_async=_Recorder({"url": "https://billing.stripe.test/p"}))),
+        subscriptions=SimpleNamespace(retrieve_async=_Recorder(lambda sid: _subscription(sub_id=sid)),
+                                      cancel_async=_Recorder({"status": "canceled"})),
+    ))
+    settings = get_settings().model_copy(update={
+        "STRIPE_SECRET_KEY": "sk_test_x", "STRIPE_WEBHOOK_SECRET": SECRET, "PUBLIC_APP_URL": "https://jeu.test",
+    })
+    monkeypatch.setattr(service, "get_settings", lambda: settings)
+    monkeypatch.setattr(billing_router, "get_settings", lambda: settings)
+    monkeypatch.setattr(service, "client", lambda: fake)
+    service.clear_price_cache()
+    return fake
+
+
+@pytest.fixture
+def logged_in(app, sessions):
+    from fastapi import Depends
+    from app.db.database import get_db
+
+    async def current(session=Depends(get_db)):     # même session que la requête, comme en vrai
+        return await session.get(User, 1)
+    app.dependency_overrides[get_current_user] = current
+    yield
+    app.dependency_overrides.pop(get_current_user, None)
+
+
+def _signed(event: dict) -> tuple[bytes, dict]:
+    payload = json.dumps(event).encode()
+    t = int(time.time())
+    sig = hmac.new(SECRET.encode(), f"{t}.".encode() + payload, hashlib.sha256).hexdigest()
+    return payload, {"stripe-signature": f"t={t},v1={sig}", "content-type": "application/json"}
+
+
+async def _send(client, event_id: str, kind: str, obj: dict):
+    payload, headers = _signed({"id": event_id, "type": kind, "data": {"object": obj}})
+    return await client.post(f"{API}/webhook", content=payload, headers=headers)
+
+
+async def _user(sessions):
+    async with sessions() as s:
+        return await s.get(User, 1)
+
+
+# ── Offres ────────────────────────────────────────────────────────
+
+async def test_offers_disabled_without_key(client, sessions):
+    r = await client.get(f"{API}/offers")
+    assert r.status_code == 200 and r.json()["enabled"] is False and r.json()["tiers"] == []
+
+
+async def test_offers_list_tiers_and_packs_with_stripe_prices(client, fake_stripe):
+    body = (await client.get(f"{API}/offers")).json()
+    assert body["enabled"] is True and body["terms_version"] == service.TERMS_VERSION
+    assert [t["id"] for t in body["tiers"]] == [2]                    # le niveau par défaut n'est pas vendu
+    assert body["tiers"][0]["month"] == {"amount": 499, "currency": "CAD", "interval": "month"}
+    assert body["tiers"][0]["year"]["amount"] == 4999
+    assert body["packs"][0]["price"]["amount"] == 299
+
+
+# ── Checkout ──────────────────────────────────────────────────────
+
+async def test_checkout_requires_current_terms(client, fake_stripe, logged_in):
+    r = await client.post(f"{API}/checkout", json={"kind": "credits", "pack_id": 1, "terms_version": "ancienne"})
+    assert r.status_code == 409
+    assert fake_stripe.v1.checkout.sessions.create_async.calls == []
+
+
+async def test_checkout_subscription_creates_session(client, fake_stripe, logged_in, sessions):
+    r = await client.post(f"{API}/checkout", json={"kind": "subscription", "tier_id": 2, "interval": "year",
+                                                   "terms_version": service.TERMS_VERSION, "language": "fr"})
+    assert r.status_code == 200 and r.json()["url"].startswith("https://checkout.stripe.test")
+    params = fake_stripe.v1.checkout.sessions.create_async.calls[0][1]["params"]
+    assert params["mode"] == "subscription" and params["line_items"] == [{"price": "price_gold_y", "quantity": 1}]
+    assert params["customer"] == "cus_1" and params["locale"] == "fr-CA"
+    assert params["success_url"] == "https://jeu.test/#/shop?checkout=success"
+    assert params["subscription_data"]["metadata"]["user_id"] == "1"
+    user = await _user(sessions)
+    assert user.stripe_customer_id == "cus_1" and user.terms_accepted_version == service.TERMS_VERSION
+
+
+async def test_checkout_refuses_second_subscription(client, fake_stripe, logged_in, sessions):
+    async with sessions() as s, s.begin():
+        u = await s.get(User, 1)
+        u.stripe_subscription_id, u.stripe_status = "sub_1", "active"
+    r = await client.post(f"{API}/checkout", json={"kind": "subscription", "tier_id": 2,
+                                                   "terms_version": service.TERMS_VERSION})
+    assert r.status_code == 409
+
+
+async def test_checkout_default_tier_not_for_sale(client, fake_stripe, logged_in):
+    r = await client.post(f"{API}/checkout", json={"kind": "subscription", "tier_id": 1,
+                                                   "terms_version": service.TERMS_VERSION})
+    assert r.status_code == 404
+
+
+async def test_portal_needs_a_customer(client, fake_stripe, logged_in, sessions):
+    assert (await client.post(f"{API}/portal")).status_code == 404
+    async with sessions() as s, s.begin():
+        (await s.get(User, 1)).stripe_customer_id = "cus_1"
+    assert (await client.post(f"{API}/portal")).json()["url"].startswith("https://billing.stripe.test")
+
+
+# ── Webhook ───────────────────────────────────────────────────────
+
+async def test_webhook_rejects_bad_signature(client, fake_stripe):
+    r = await client.post(f"{API}/webhook", content=b'{"id":"evt_x","type":"x"}',
+                          headers={"stripe-signature": "t=1,v1=faux"})
+    assert r.status_code == 400
+
+
+async def test_credit_pack_paid_once(client, fake_stripe, sessions):
+    session = {"id": "cs_1", "object": "checkout.session", "mode": "payment", "payment_status": "paid",
+               "customer": "cus_1", "client_reference_id": "1", "metadata": {"user_id": "1", "pack_id": "1"},
+               "amount_total": 299, "currency": "cad", "payment_intent": "pi_1"}
+    assert (await _send(client, "evt_1", "checkout.session.completed", session)).status_code == 200
+    assert (await _send(client, "evt_1", "checkout.session.completed", session)).status_code == 200   # rejoué
+    assert (await _send(client, "evt_2", "checkout.session.completed", session)).status_code == 200   # autre id, même session
+    user = await _user(sessions)
+    assert user.credits == 510
+    async with sessions() as s:
+        assert (await s.execute(select(func.count()).select_from(Purchase))).scalar_one() == 1
+
+
+async def test_unpaid_session_grants_nothing(client, fake_stripe, sessions):
+    session = {"id": "cs_2", "mode": "payment", "payment_status": "unpaid", "metadata": {"user_id": "1", "pack_id": "1"}}
+    await _send(client, "evt_3", "checkout.session.completed", session)
+    assert (await _user(sessions)).credits == 10
+
+
+async def test_subscription_lifecycle(client, fake_stripe, sessions):
+    await _send(client, "evt_10", "customer.subscription.created", _subscription())
+    user = await _user(sessions)
+    assert user.effective_tier_id() == 2 and user.tier_source == "stripe" and user.stripe_status == "active"
+    expires = user.tier_expires_at if user.tier_expires_at.tzinfo else user.tier_expires_at.replace(tzinfo=timezone.utc)
+    assert expires > datetime.now(timezone.utc) + timedelta(days=30)        # période + délai de grâce
+
+    await _send(client, "evt_11", "customer.subscription.updated", _subscription(cancel=True))
+    assert (await _user(sessions)).stripe_cancel_at_period_end is True
+
+    await _send(client, "evt_12", "customer.subscription.deleted", _subscription(status="canceled"))
+    user = await _user(sessions)
+    assert user.effective_tier_id() is None and user.tier_source is None and user.stripe_status == "canceled"
+
+
+async def test_ended_subscription_keeps_admin_tier(client, fake_stripe, sessions):
+    async with sessions() as s, s.begin():
+        u = await s.get(User, 1)
+        u.tier_id, u.tier_source = 2, "admin"
+    await _send(client, "evt_20", "customer.subscription.deleted", _subscription(status="canceled", sub_id="sub_old"))
+    assert (await _user(sessions)).effective_tier_id() == 2
+
+
+async def test_invoice_paid_grants_monthly_credits(client, fake_stripe, sessions):
+    async with sessions() as s, s.begin():
+        (await s.get(User, 1)).stripe_customer_id = "cus_1"
+    yearly = {"id": "in_1", "customer": "cus_1", "amount_paid": 4999, "currency": "cad",
+              "parent": {"subscription_details": {"subscription": "sub_1"}},
+              "lines": {"data": [{"pricing": {"price_details": {"price": "price_gold_y"}}}]}}
+    await _send(client, "evt_30", "invoice.paid", yearly)
+    await _send(client, "evt_31", "invoice.paid", yearly)              # même facture : rien de plus
+    assert (await _user(sessions)).credits == 10 + 100 * 12
+
+    trial = {"id": "in_2", "customer": "cus_1", "amount_paid": 0, "subscription": "sub_1",
+             "lines": {"data": [{"price": {"id": "price_gold_m"}}]}}
+    await _send(client, "evt_32", "invoice.paid", trial)                # essai gratuit : pas de crédits
+    assert (await _user(sessions)).credits == 1210
+
+
+async def test_refund_takes_back_pack_credits(client, fake_stripe, sessions):
+    session = {"id": "cs_9", "mode": "payment", "payment_status": "paid", "metadata": {"user_id": "1", "pack_id": "1"},
+               "amount_total": 299, "currency": "cad", "payment_intent": "pi_9"}
+    await _send(client, "evt_40", "checkout.session.completed", session)
+    await _send(client, "evt_41", "charge.refunded", {"id": "ch_9", "payment_intent": "pi_9", "refunded": True})
+    assert (await _user(sessions)).credits == 10
+    async with sessions() as s:
+        assert (await s.execute(select(Purchase.status))).scalar_one() == "refunded"
+
+
+async def test_checkout_completed_subscription_syncs_tier(client, fake_stripe, sessions):
+    session = {"id": "cs_s", "mode": "subscription", "subscription": "sub_1", "customer": "cus_1",
+               "client_reference_id": "1", "metadata": {"user_id": "1"}}
+    await _send(client, "evt_50", "checkout.session.completed", session)
+    user = await _user(sessions)
+    assert user.effective_tier_id() == 2 and user.stripe_customer_id == "cus_1"
+
+
+async def test_billing_me(client, fake_stripe, logged_in, sessions):
+    await _send(client, "evt_60", "customer.subscription.created", _subscription(cancel=True))
+    body = (await client.get(f"{API}/me")).json()
+    assert body["subscription"]["tier_id"] == 2 and body["subscription"]["source"] == "stripe"
+    assert body["subscription"]["cancel_at_period_end"] is True
+
+
+# ── Dashboard admin ───────────────────────────────────────────────
+
+@pytest.fixture
+async def as_admin(sessions, logged_in):
+    async with sessions() as s, s.begin():
+        (await s.get(User, 1)).is_admin = True
+
+
+async def test_admin_tier_prices_and_monthly_credits(client, fake_stripe, as_admin):
+    r = await client.patch("/api/v2/admin/tiers/2", json={"stripe_price_monthly": "price_NouveauMensuel1", "monthly_credits": 250})
+    assert r.status_code == 200, r.text
+    gold = next(t for t in r.json() if t["id"] == 2)
+    assert gold["stripe_price_monthly"] == "price_NouveauMensuel1" and gold["monthly_credits"] == 250
+    r = await client.patch("/api/v2/admin/tiers/2", json={"stripe_price_yearly": ""})          # "" efface
+    assert next(t for t in r.json() if t["id"] == 2)["stripe_price_yearly"] is None
+    assert (await client.patch("/api/v2/admin/tiers/2", json={"stripe_price_monthly": "pas-un-prix"})).status_code == 422
+    assert (await client.patch("/api/v2/admin/tiers/1", json={"stripe_price_monthly": "price_Defaut12345"})).status_code == 400
+
+
+async def test_admin_cannot_override_paid_subscription(client, fake_stripe, as_admin):
+    await _send(client, "evt_a1", "customer.subscription.created", _subscription())
+    r = await client.put("/api/v2/admin/users/1/tier", json={"tier_id": None})
+    assert r.status_code == 409
+    assert (await client.delete("/api/v2/admin/tiers/2")).status_code == 409
+
+
+async def test_admin_packs_crud_and_sales(client, fake_stripe, as_admin):
+    r = await client.post("/api/v2/admin/packs", json={"slug": "p1200", "name_fr": "1200 crédits", "name_en": "1200 credits",
+                                                       "credits": 1200, "stripe_price_id": "price_Pack1200abc"})
+    assert r.status_code == 201, r.text
+    assert [p["slug"] for p in r.json()["packs"]] == ["p500", "p1200"]
+    session = {"id": "cs_a", "mode": "payment", "payment_status": "paid", "metadata": {"user_id": "1", "pack_id": "1"},
+               "amount_total": 299, "currency": "cad", "payment_intent": "pi_a"}
+    await _send(client, "evt_a2", "checkout.session.completed", session)
+    page = (await client.get("/api/v2/admin/packs")).json()
+    assert page["packs"][0]["sold"] == 1 and page["sales_30d"] == {"CAD": 299} and page["purchases_30d"] == 1
+    new_id = page["packs"][1]["id"]
+    r = await client.patch(f"/api/v2/admin/packs/{new_id}", json={"active": False})
+    assert r.json()["packs"][1]["active"] is False
+    r = await client.delete(f"/api/v2/admin/packs/{new_id}")
+    assert [p["slug"] for p in r.json()["packs"]] == ["p500"]
+    detail = (await client.get("/api/v2/admin/users/1")).json()
+    assert detail["purchases"][0]["credits"] == 500

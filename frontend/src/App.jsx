@@ -38,6 +38,8 @@ const PrivacyPage     = lazy(() => import('./pages/PrivacyPage'));
 // Dashboard administrateur : jamais téléchargé par les joueurs ordinaires
 const AdminPage       = lazy(() => import('./pages/AdminPage'));
 const CreditsPage     = lazy(() => import('./pages/CreditsPage'));
+const ShopPage        = lazy(() => import('./pages/ShopPage'));
+const TermsPage       = lazy(() => import('./pages/TermsPage'));
 
 import './index.css';
 import './styles/mobile.css';
@@ -114,6 +116,7 @@ function Router() {
     if (route === '#/settings')    return <SettingsPage />;
     if (route === '#/leaderboard') return <LeaderboardPage />;
     if (route === '#/privacy')     return <PrivacyPage />;
+    if (route === '#/terms')       return <TermsPage />;
     if (route === '#/multiplayer') return (
       <ProtectedRoute>
         <MultiplayerPage />
@@ -127,6 +130,11 @@ function Router() {
     if (route === '#/credits') return (
       <ProtectedRoute>
         <CreditsPage />
+      </ProtectedRoute>
+    );
+    if (route === '#/shop') return (
+      <ProtectedRoute>
+        <ShopPage />
       </ProtectedRoute>
     );
     if (route === '#/admin' || route.startsWith('#/admin/')) return (

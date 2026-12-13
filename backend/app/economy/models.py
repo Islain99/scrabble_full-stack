@@ -35,6 +35,11 @@ class SubscriptionTier(Base):
     sort_order:     Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     # Niveau des joueurs sans abonnement (un seul) ; il ne s'attribue pas
     is_default:     Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="false")
+    # Vente avec Stripe : prix récurrents (price_…) ; vides = niveau non vendu
+    stripe_price_monthly: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    stripe_price_yearly:  Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # Crédits versés à chaque mois payé (×12 pour un paiement annuel)
+    monthly_credits: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
     created_at:     Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
 
@@ -51,6 +56,7 @@ class CreditTransaction(Base):
     amount:        Mapped[int] = mapped_column(Integer, nullable=False)          # + gain, − dépense
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
     # signup | daily | solo_win | mp_win | mp_draw | mp_loss | hint | unlock | admin_grant | admin_debit
+    # | purchase (pack payé) | sub_credits (crédits d'abonnement) | refund (remboursement)
     kind:          Mapped[str] = mapped_column(String(24), nullable=False)
     ref:           Mapped[Optional[str]] = mapped_column(String(80), nullable=True)   # partie, objet…
     note:          Mapped[Optional[str]] = mapped_column(String(200), nullable=True)

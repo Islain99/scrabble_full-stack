@@ -133,6 +133,7 @@ export default function AccountCard() {
 
         <Row label={t('acc_privacy')} desc={t('acc_privacy_desc')}>
           <a className="acc-link" href="#/privacy">{t('acc_privacy_link')}</a>
+          {' · '}<a className="acc-link" href="#/terms">{t('shop_terms_link')}</a>
         </Row>
 
         {user && (

@@ -50,6 +50,11 @@ export default function UserEconomyPanels({ user, onUpdated, t, language }) {
   const expired = user.assigned_tier_id && !user.tier_id;
   const tierChanged = String(tierId) !== String(user.assigned_tier_id ?? '') || until !== toDateInput(user.tier_expires_at);
   const value = Math.round(Number(amount) || 0);
+  const paying = user.tier_source === 'stripe' && ['active', 'trialing', 'past_due'].includes(user.stripe_status);
+  const money = (cents, cur) => {
+    try { return new Intl.NumberFormat(language === 'en' ? 'en-CA' : 'fr-CA', { style: 'currency', currency: cur }).format(cents / 100); }
+    catch { return `${(cents / 100).toFixed(2)} ${cur}`; }
+  };
 
   return (
     <div className="adm-two">
@@ -61,7 +66,21 @@ export default function UserEconomyPanels({ user, onUpdated, t, language }) {
             {user.tier_id && user.tier_expires_at ? t('adm_user_tier_until', { date: formatDate(user.tier_expires_at, language, false) })
               : user.tier_id ? t('adm_user_tier_forever') : expired ? t('adm_user_tier_expired') : t('adm_user_tier_none')}
           </span>
+          {user.tier_source && user.tier_id && (
+            <span className="adm-tag">{t(user.tier_source === 'stripe' ? 'adm_user_tier_src_stripe' : 'adm_user_tier_src_admin')}</span>
+          )}
         </div>
+        {user.stripe_status && (
+          <p className="adm-hint">
+            {t('adm_user_stripe_status', { status: user.stripe_status })}
+            {user.stripe_cancel_at_period_end && ` · ${t('adm_user_stripe_canceling')}`}
+            {user.stripe_customer_id && (
+              <>{' · '}<a className="adm-link" href={`https://dashboard.stripe.com/customers/${user.stripe_customer_id}`}
+                          target="_blank" rel="noreferrer">{t('adm_user_stripe_open')}</a></>
+            )}
+          </p>
+        )}
+        {paying ? <p className="adm-hint">{t('adm_user_tier_paying')}</p> : (
         <form className="adm-stack" onSubmit={e => {
           e.preventDefault();
           run(() => assignTier(user.id, {
@@ -92,6 +111,23 @@ export default function UserEconomyPanels({ user, onUpdated, t, language }) {
             <RetroButton type="submit" variant="primary" disabled={busy || !tierChanged}>{t('adm_save')}</RetroButton>
           </div>
         </form>
+        )}
+        {user.purchases?.length > 0 && (
+          <>
+            <h4 className="adm-field-label">{t('adm_user_purchases')}</h4>
+            <ul className="adm-log">
+              {user.purchases.map(p => (
+                <li key={p.id} className="adm-log-row">
+                  <span>{p.description}{p.credits ? ` · +${formatNumber(p.credits, language)} 🪙` : ''}</span>
+                  <span className="adm-hint">
+                    {money(p.amount, p.currency)} · {formatDate(p.created_at, language, false)}
+                    {p.status === 'refunded' && ` · ${t('adm_user_purchase_refunded')}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </section>
 
       <section className="adm-panel adm-stack" aria-labelledby="adm-user-credits">

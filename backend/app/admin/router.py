@@ -39,6 +39,8 @@ from app.db.database import get_db
 from app.db.models import GameHistory, User
 from app.multiplayer.models import MultiplayerGame, RoomStatus
 from app.economy import service as economy_service
+from app.billing import service as billing_service
+from app.billing.models import CreditPack, Purchase
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/admin", tags=["Administration"])
@@ -199,6 +201,7 @@ class UserRow(BaseModel):
     assigned_tier_id: Optional[int] = None
     tier_expires_at: Optional[datetime] = None
     credits: int = 0
+    tier_source: Optional[str] = None          # admin | stripe
 
     @classmethod
     def of(cls, u: User) -> "UserRow":
@@ -211,6 +214,7 @@ class UserRow(BaseModel):
             created_at=_as_utc(u.created_at), last_login_at=_as_utc(u.last_login_at),
             tier_id=u.effective_tier_id(), assigned_tier_id=u.tier_id,
             tier_expires_at=_as_utc(u.tier_expires_at), credits=u.credits or 0,
+            tier_source=u.tier_source if u.effective_tier_id() else None,
         )
 
 
@@ -314,6 +318,11 @@ class UserDetail(UserRow):
     reports_pending: int
     recent_games: list[RecentGame]
     actions: list[ActionOut]
+    # Paiements Stripe
+    stripe_customer_id: Optional[str] = None
+    stripe_status: Optional[str] = None
+    stripe_cancel_at_period_end: bool = False
+    purchases: list[dict] = []
     unlocked_palettes: list[str] = []
 
 
@@ -377,6 +386,13 @@ async def _detail(db: AsyncSession, user: User) -> UserDetail:
         ) for g in games],
         actions=await _actions(db, AdminAction.target_type == "user", AdminAction.target_id == user.id, limit=20),
         unlocked_palettes=sorted(await economy_service.owned(db, user.id)),
+        stripe_customer_id=user.stripe_customer_id, stripe_status=user.stripe_status,
+        stripe_cancel_at_period_end=bool(user.stripe_cancel_at_period_end),
+        purchases=[{"id": p.id, "kind": p.kind, "description": p.description, "amount": p.amount,
+                    "currency": p.currency, "credits": p.credits, "status": p.status,
+                    "created_at": _as_utc(p.created_at)}
+                   for p in (await db.execute(select(Purchase).where(Purchase.user_id == user.id)
+                                              .order_by(Purchase.id.desc()).limit(20))).scalars()],
     )
 
 
@@ -590,10 +606,15 @@ from app.economy.rules import ALL_KINDS, EconomyRules, builtin_rules           #
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,31}$")
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+PRICE_RE = re.compile(r"^price_[A-Za-z0-9]{6,58}$")
 
 
 class TierAdminOut(TierOut):
     users: int                     # abonnés en vigueur (pour le niveau par défaut : tous les autres)
+    paying: int = 0                # dont abonnés payants (Stripe)
+    stripe_price_monthly: Optional[str] = None
+    stripe_price_yearly: Optional[str] = None
+    monthly_credits: int = 0
 
 
 class TierIn(BaseModel):
@@ -606,6 +627,27 @@ class TierIn(BaseModel):
     badge: Optional[str] = None
     sort_order: Optional[int] = None
     is_default: Optional[bool] = None
+    # Vente Stripe : "" efface le prix
+    stripe_price_monthly: Optional[str] = None
+    stripe_price_yearly: Optional[str] = None
+    monthly_credits: Optional[int] = None
+
+    @field_validator("stripe_price_monthly", "stripe_price_yearly")
+    @classmethod
+    def _price(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if v and not PRICE_RE.match(v):
+            raise ValueError("Identifiant de prix Stripe attendu (price_…).")
+        return v
+
+    @field_validator("monthly_credits")
+    @classmethod
+    def _monthly(cls, v):
+        if v is not None and not 0 <= v <= 1_000_000:
+            raise ValueError("Crédits mensuels entre 0 et 1 000 000.")
+        return v
 
     @field_validator("slug")
     @classmethod
@@ -671,9 +713,16 @@ async def _tiers_out(db: AsyncSession) -> list[TierAdminOut]:
     )).all())
     total = await _count(db, select(func.count(User.id)))
     out = []
+    paying = dict((await db.execute(
+        select(User.tier_id, func.count(User.id)).where(
+            User.tier_id.is_not(None), User.tier_source == "stripe", _active_tier_condition(now))
+        .group_by(User.tier_id)
+    )).all())
     for t in await economy_service.tiers(db):
         n = total - sum(counts.values()) if t.is_default else counts.get(t.id, 0)
-        out.append(TierAdminOut(**TierOut.of(t).model_dump(), users=n))
+        out.append(TierAdminOut(**TierOut.of(t).model_dump(), users=n, paying=paying.get(t.id, 0),
+                                stripe_price_monthly=t.stripe_price_monthly, stripe_price_yearly=t.stripe_price_yearly,
+                                monthly_credits=t.monthly_credits or 0))
     return out
 
 
@@ -703,7 +752,10 @@ async def create_tier(body: TierIn, admin: User = Depends(require_admin), db: As
     if (await db.execute(select(SubscriptionTier.id).where(SubscriptionTier.slug == body.slug))).first():
         raise HTTPException(status_code=409, detail="Cet identifiant est déjà pris.")
     existing = await economy_service.tiers(db)
-    tier = SubscriptionTier(**body.model_dump(exclude_none=True, exclude={"is_default"}))
+    fields = body.model_dump(exclude_none=True, exclude={"is_default"})
+    for key in ("stripe_price_monthly", "stripe_price_yearly"):
+        fields[key] = fields.get(key) or None
+    tier = SubscriptionTier(**fields)
     db.add(tier)
     await db.flush()
     # Le premier niveau créé devient le niveau par défaut
@@ -725,7 +777,11 @@ async def update_tier(tier_id: int, body: TierIn, admin: User = Depends(require_
     if changes.get("is_default") is False and tier.is_default:
         raise HTTPException(status_code=400, detail="Choisissez un autre niveau par défaut plutôt.")
     make_default = changes.pop("is_default", None)
+    if (changes.get("stripe_price_monthly") or changes.get("stripe_price_yearly")) and (make_default or tier.is_default):
+        raise HTTPException(status_code=400, detail="Le niveau par défaut ne se vend pas.")
     for field, value in changes.items():
+        if field in ("stripe_price_monthly", "stripe_price_yearly"):
+            value = value or None
         setattr(tier, field, value)
     if make_default and not tier.is_default:
         await _set_default(db, tier)
@@ -742,6 +798,10 @@ async def delete_tier(tier_id: int, admin: User = Depends(require_admin), db: As
     tier = await _tier_or_404(db, tier_id)
     if tier.is_default:
         raise HTTPException(status_code=400, detail="Le niveau par défaut ne se supprime pas.")
+    paying = await _count(db, select(func.count(User.id)).where(
+        User.tier_id == tier.id, User.tier_source == "stripe", _active_tier_condition(_utcnow())))
+    if paying:
+        raise HTTPException(status_code=409, detail=f"{paying} joueur(s) paient ce niveau : retire-le de la vente et laisse les abonnements finir.")
     moved = (await db.execute(
         update(User).where(User.tier_id == tier.id).values(tier_id=None, tier_expires_at=None)
     )).rowcount or 0
@@ -762,6 +822,8 @@ class TierAssignIn(BaseModel):
 async def assign_tier(user_id: int, body: TierAssignIn, admin: User = Depends(require_admin),
                       db: AsyncSession = Depends(get_db)):
     user = await _user_or_404(db, user_id)
+    if billing_service.has_active_subscription(user):
+        raise HTTPException(status_code=409, detail="Ce joueur a un abonnement payé : change-le ou rembourse-le depuis Stripe.")
     tier = await _tier_or_404(db, body.tier_id) if body.tier_id is not None else None
     if tier is not None and tier.is_default:
         tier = None                                         # le défaut = pas d'abonnement
@@ -771,6 +833,7 @@ async def assign_tier(user_id: int, body: TierAssignIn, admin: User = Depends(re
     before = {"tier": user.tier_id, "expires_at": user.tier_expires_at.isoformat() if user.tier_expires_at else None}
     user.tier_id = tier.id if tier else None
     user.tier_expires_at = expires
+    user.tier_source = "admin" if tier else None
     details = {"tier": tier.slug if tier else None, "expires_at": expires.isoformat() if expires else None,
                "from_tier_id": before["tier"]}
     if body.reason and body.reason.strip():
@@ -1321,4 +1384,145 @@ async def sentry_test(admin: User = Depends(require_admin)):
     if not sentry_sdk.is_initialized():
         raise HTTPException(status_code=409, detail="Sentry inactif : SENTRY_DSN n'est pas défini sur ce serveur.")
     raise RuntimeError(f"Test Sentry déclenché par l'admin #{admin.id}")
+
+
+# ── Packs de crédits (paiements Stripe) ───────────────────────────
+
+class PackOut(BaseModel):
+    id: int
+    slug: str
+    name_fr: str
+    name_en: str
+    credits: int
+    stripe_price_id: str
+    active: bool
+    sort_order: int
+    sold: int                      # ventes payées (non remboursées)
+
+
+class PacksPage(BaseModel):
+    stripe_enabled: bool
+    packs: list[PackOut]
+    sales_30d: dict[str, int]      # devise → total payé en cents (packs et abonnements)
+    purchases_30d: int
+
+
+class PackIn(BaseModel):
+    slug: Optional[str] = None
+    name_fr: Optional[str] = None
+    name_en: Optional[str] = None
+    credits: Optional[int] = None
+    stripe_price_id: Optional[str] = None
+    active: Optional[bool] = None
+    sort_order: Optional[int] = None
+
+    @field_validator("slug")
+    @classmethod
+    def _slug(cls, v):
+        if v is not None and not SLUG_RE.match(v):
+            raise ValueError("Identifiant : 2 à 32 caractères, minuscules, chiffres et tirets.")
+        return v
+
+    @field_validator("name_fr", "name_en")
+    @classmethod
+    def _name(cls, v):
+        if v is None:
+            return v
+        v = v.strip()
+        if not 1 <= len(v) <= 40:
+            raise ValueError("Le nom fait de 1 à 40 caractères.")
+        return v
+
+    @field_validator("credits")
+    @classmethod
+    def _credits(cls, v):
+        if v is not None and not 1 <= v <= 1_000_000:
+            raise ValueError("Crédits entre 1 et 1 000 000.")
+        return v
+
+    @field_validator("stripe_price_id")
+    @classmethod
+    def _price(cls, v):
+        if v is not None and not PRICE_RE.match(v.strip()):
+            raise ValueError("Identifiant de prix Stripe attendu (price_…).")
+        return v.strip() if v else v
+
+
+async def _packs_page(db: AsyncSession) -> PacksPage:
+    rows = (await db.execute(
+        select(CreditPack).order_by(CreditPack.sort_order, CreditPack.id)
+    )).scalars().all()
+    sold = dict((await db.execute(
+        select(Purchase.pack_id, func.count(Purchase.id))
+        .where(Purchase.kind == "credits", Purchase.status == "paid", Purchase.pack_id.is_not(None))
+        .group_by(Purchase.pack_id)
+    )).all())
+    since = _utcnow() - timedelta(days=30)
+    totals = dict((await db.execute(
+        select(Purchase.currency, func.coalesce(func.sum(Purchase.amount), 0))
+        .where(Purchase.status == "paid", Purchase.created_at >= since).group_by(Purchase.currency)
+    )).all())
+    count = await _count(db, select(func.count(Purchase.id)).where(Purchase.status == "paid", Purchase.created_at >= since))
+    return PacksPage(
+        stripe_enabled=billing_service.enabled(),
+        packs=[PackOut(id=p.id, slug=p.slug, name_fr=p.name_fr, name_en=p.name_en, credits=p.credits,
+                       stripe_price_id=p.stripe_price_id, active=bool(p.active), sort_order=p.sort_order,
+                       sold=sold.get(p.id, 0)) for p in rows],
+        sales_30d={k: int(v) for k, v in totals.items()}, purchases_30d=count,
+    )
+
+
+async def _pack_or_404(db: AsyncSession, pack_id: int) -> CreditPack:
+    pack = await db.get(CreditPack, pack_id)
+    if pack is None:
+        raise HTTPException(status_code=404, detail="Pack introuvable.")
+    return pack
+
+
+@router.get("/packs", response_model=PacksPage, summary="Packs de crédits et ventes")
+async def admin_packs(_admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    return await _packs_page(db)
+
+
+@router.post("/packs", response_model=PacksPage, status_code=201, summary="Créer un pack de crédits")
+async def create_pack(body: PackIn, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    if not all([body.slug, body.name_fr, body.name_en, body.credits, body.stripe_price_id]):
+        raise HTTPException(status_code=422, detail="Identifiant, noms, crédits et prix Stripe sont requis.")
+    if (await db.execute(select(CreditPack.id).where(CreditPack.slug == body.slug))).first():
+        raise HTTPException(status_code=409, detail="Cet identifiant est déjà pris.")
+    pack = CreditPack(**body.model_dump(exclude_none=True))
+    db.add(pack)
+    await db.flush()
+    log_action(db, admin, "pack.create", target_type="pack", target_id=pack.id,
+               details={"slug": pack.slug, "credits": pack.credits})
+    await db.flush()
+    billing_service.clear_price_cache()
+    return await _packs_page(db)
+
+
+@router.patch("/packs/{pack_id}", response_model=PacksPage, summary="Modifier un pack de crédits")
+async def update_pack(pack_id: int, body: PackIn, admin: User = Depends(require_admin),
+                      db: AsyncSession = Depends(get_db)):
+    pack = await _pack_or_404(db, pack_id)
+    changes = body.model_dump(exclude_none=True)
+    if "slug" in changes and changes["slug"] != pack.slug:
+        if (await db.execute(select(CreditPack.id).where(CreditPack.slug == changes["slug"]))).first():
+            raise HTTPException(status_code=409, detail="Cet identifiant est déjà pris.")
+    for field, value in changes.items():
+        setattr(pack, field, value)
+    if changes:
+        log_action(db, admin, "pack.update", target_type="pack", target_id=pack.id,
+                   details={"slug": pack.slug, "changed": sorted(changes)})
+    await db.flush()
+    billing_service.clear_price_cache()
+    return await _packs_page(db)
+
+
+@router.delete("/packs/{pack_id}", response_model=PacksPage, summary="Supprimer un pack de crédits")
+async def delete_pack(pack_id: int, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    pack = await _pack_or_404(db, pack_id)
+    log_action(db, admin, "pack.delete", target_type="pack", target_id=pack.id, details={"slug": pack.slug})
+    await db.delete(pack)                  # les achats passés restent (ils gardent leur description)
+    await db.flush()
+    return await _packs_page(db)
 

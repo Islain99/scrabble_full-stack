@@ -6,13 +6,13 @@
 //
 // Adresse de contact du responsable : variable VITE_PRIVACY_CONTACT (Vercel).
 
-export const PRIVACY_UPDATED = '2026-12-10';
+export const PRIVACY_UPDATED = '2026-12-13';
 export const PRIVACY_CONTACT = import.meta.env.VITE_PRIVACY_CONTACT || '';
 
 export const privacy = {
   fr: {
     title: 'Politique de confidentialité',
-    updated: 'Dernière mise à jour : 10 décembre 2026',
+    updated: 'Dernière mise à jour : 13 décembre 2026',
     intro: "Cette page explique quels renseignements personnels l'application Scrabble recueille, pourquoi, "
       + "où ils sont conservés, qui peut les lire et comment vous pouvez les consulter, les télécharger ou les "
       + "supprimer. Elle suit la Loi sur la protection des renseignements personnels dans le secteur privé du "
@@ -26,7 +26,8 @@ export const privacy = {
           "Compte : adresse e-mail, pseudo, mode de connexion (e-mail ou Google). Le mot de passe est géré par Firebase Authentication (Google) : nous ne le voyons jamais.",
           'Profil : prénom, nom, âge, pays, présentation, photo. Certains champs peuvent être obligatoires pour compléter votre profil ; l\'application vous indique lesquels.',
           'Jeu : parties jouées, scores, statistiques, cote multijoueur, historique, préférences (difficulté, affichage, notifications).',
-          'Crédits et abonnement : solde, historique des gains et des dépenses (indices, palettes débloquées), niveau d\'abonnement attribué.',
+          'Crédits et abonnement : solde, historique des gains et des dépenses (indices, palettes débloquées), niveau d\'abonnement.',
+          "Achats, si vous en faites : objet, montant, date et statut de chaque achat, identifiant client Stripe, état de l'abonnement, version des conditions acceptée. Vos données de carte sont saisies chez Stripe : nous ne les voyons jamais.",
           "Vie sociale : code ami, amis, demandes, groupes d'amis, joueurs bloqués, invitations, présence en ligne (« en ligne », « en partie », « vu il y a… »), visible de vos seuls amis.",
           'Messagerie : messages privés, de groupe, du salon universel et des parties, signalements que vous faites.',
           "Notifications push, si vous les activez : un identifiant technique de l'appareil (jeton Firebase Cloud Messaging) et sa langue.",
@@ -38,6 +39,7 @@ export const privacy = {
         title: 'Pourquoi',
         items: [
           'Faire fonctionner le jeu : vous connecter, enregistrer vos parties, établir les classements.',
+          "Traiter vos achats : encaisser le paiement, verser les crédits et les avantages, gérer l'abonnement, les reçus et les remboursements.",
           "Les fonctions sociales : amis, invitations, présence, messagerie, notifications.",
           'La sécurité et la modération : limites anti-harcèlement, filtre de mots et de liens, traitement des signalements.',
           "La correction des erreurs : les rapports d'erreur servent uniquement à repérer et corriger les pannes.",
@@ -78,6 +80,7 @@ export const privacy = {
           'Railway : serveur de l\'application et base de données PostgreSQL.',
           'Vercel : hébergement du site web.',
           "Sentry (Functional Software) : suivi des erreurs techniques de l'application et du serveur.",
+          "Stripe : paiement des abonnements et des packs de crédits. Stripe reçoit votre adresse e-mail et les données de paiement que vous lui confiez, et les traite selon sa propre politique de confidentialité.",
         ],
       },
       {
@@ -88,6 +91,7 @@ export const privacy = {
           'Parties solo : 1 jour après la fin, 14 jours sans activité.',
           'Jetons de notification : supprimés à la déconnexion, quand vous coupez les notifications ou quand l\'appareil ne les accepte plus.',
           "Rapports d'erreur : effacés automatiquement par Sentry après 30 à 90 jours selon le forfait.",
+          "Achats : tant que votre compte existe. Stripe conserve de son côté les paiements le temps exigé par ses obligations légales (comptabilité, lutte contre la fraude).",
         ],
       },
       {
@@ -108,6 +112,7 @@ export const privacy = {
           'Vos messages sont supprimés, y compris dans le salon universel. Vos conversations privées disparaissent aussi pour votre correspondant ; un groupe que vous aviez créé revient à son plus ancien membre.',
           "Une partie en cours compte comme un abandon : votre adversaire gagne. Ses statistiques et son historique, qui lui appartiennent, sont conservés.",
           'Votre compte Firebase est supprimé : la même adresse e-mail pourra servir à créer un nouveau compte.',
+          "Un abonnement payé est résilié immédiatement : aucun nouveau prélèvement. Les crédits restants sont perdus.",
         ],
       },
       {
@@ -127,7 +132,7 @@ export const privacy = {
 
   en: {
     title: 'Privacy policy',
-    updated: 'Last updated: December 10, 2026',
+    updated: 'Last updated: December 13, 2026',
     intro: 'This page explains what personal information the Scrabble app collects, why, where it is stored, '
       + 'who can read it, and how you can view, download or delete it. It follows Québec\'s Act respecting the '
       + 'protection of personal information in the private sector (Law 25).',
@@ -140,7 +145,8 @@ export const privacy = {
           'Account: email address, username, sign-in method (email or Google). Your password is handled by Firebase Authentication (Google): we never see it.',
           'Profile: first name, last name, age, country, bio, photo. Some fields may be required to complete your profile; the app tells you which ones.',
           'Gameplay: games played, scores, statistics, multiplayer rating, history, preferences (difficulty, display, notifications).',
-          'Credits and subscription: balance, history of earnings and spending (hints, unlocked palettes), assigned subscription tier.',
+          'Credits and subscription: balance, history of earnings and spending (hints, unlocked palettes), subscription tier.',
+          'Purchases, if you make any: item, amount, date and status of each purchase, Stripe customer ID, subscription status, version of the terms accepted. Your card details are entered at Stripe: we never see them.',
           'Social: friend code, friends, requests, friend groups, blocked players, invitations, online presence ("online", "in a game", "seen … ago"), visible to your friends only.',
           'Messaging: private, group, global-lounge and in-game messages, and the reports you make.',
           'Push notifications, if you turn them on: a technical device identifier (Firebase Cloud Messaging token) and its language.',
@@ -152,6 +158,7 @@ export const privacy = {
         title: 'Why',
         items: [
           'To run the game: sign you in, save your games, build the leaderboards.',
+          'To process your purchases: take payment, grant credits and benefits, manage the subscription, receipts and refunds.',
           'Social features: friends, invitations, presence, messaging, notifications.',
           'Safety and moderation: anti-harassment limits, word and link filter, handling reports.',
           'Fixing errors: error reports are used only to find and fix failures.',
@@ -192,6 +199,7 @@ export const privacy = {
           'Railway: application server and PostgreSQL database.',
           'Vercel: website hosting.',
           'Sentry (Functional Software): tracking technical errors in the app and on the server.',
+          'Stripe: payment for subscriptions and credit packs. Stripe receives your email address and the payment details you give it, and handles them under its own privacy policy.',
         ],
       },
       {
@@ -202,6 +210,7 @@ export const privacy = {
           'Solo games: 1 day after they end, 14 days without activity.',
           'Notification tokens: removed when you sign out, turn notifications off, or the device stops accepting them.',
           'Error reports: automatically erased by Sentry after 30 to 90 days depending on the plan.',
+          'Purchases: as long as your account exists. Stripe keeps payments on its side for as long as its legal obligations require (accounting, fraud prevention).',
         ],
       },
       {
@@ -222,6 +231,7 @@ export const privacy = {
           'Your messages are deleted, including in the global lounge. Your private conversations also disappear for the other person; a group you created passes to its longest-standing member.',
           'A game in progress counts as a resignation: your opponent wins. Their statistics and history, which belong to them, are kept.',
           'Your Firebase account is deleted: the same email address can be used to create a new account.',
+          'A paid subscription is cancelled immediately: no further charges. Remaining credits are lost.',
         ],
       },
       {

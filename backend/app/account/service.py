@@ -228,9 +228,18 @@ async def _economy_export(db: AsyncSession, user: User) -> dict:
     txs = (await db.execute(select(CreditTransaction).where(CreditTransaction.user_id == user.id)
                             .order_by(CreditTransaction.id))).scalars().all()
     unlocks = (await db.execute(select(UserUnlock).where(UserUnlock.user_id == user.id))).scalars().all()
+    from app.billing.models import Purchase
+    purchases = (await db.execute(select(Purchase).where(Purchase.user_id == user.id)
+                                  .order_by(Purchase.id))).scalars().all()
     return {
         "subscription": {"tier": tier.slug if tier else None,
-                         "expires_at": _iso(user.tier_expires_at) if tier else None},
+                         "expires_at": _iso(user.tier_expires_at) if tier else None,
+                         "source": user.tier_source if tier else None,
+                         "stripe_status": user.stripe_status},
+        "terms_accepted": {"version": user.terms_accepted_version, "at": _iso(user.terms_accepted_at)},
+        "purchases": [{"kind": p.kind, "description": p.description, "amount_cents": p.amount,
+                       "currency": p.currency, "credits": p.credits, "status": p.status,
+                       "at": _iso(p.created_at)} for p in purchases],
         "credits": {
             "balance": user.credits or 0,
             "transactions": [{"amount": t.amount, "balance_after": t.balance_after, "kind": t.kind,

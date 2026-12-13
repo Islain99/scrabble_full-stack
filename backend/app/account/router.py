@@ -58,8 +58,12 @@ async def delete_my_account(body: DeleteAccountIn, current_user: User = Depends(
     if " ".join(body.confirm_name.split()).casefold() != " ".join(current_user.display_name.split()).casefold():
         raise HTTPException(status_code=422, detail="Retapez exactement votre pseudo pour confirmer.")
     user_id = current_user.id
+    # Abonnement payé : résilié juste après la suppression (plus aucun prélèvement)
+    subscription_id = current_user.stripe_subscription_id if current_user.stripe_status in ("active", "trialing", "past_due") else None
     plan = await service.purge_user(db, current_user)
     await db.commit()                     # base validée avant Firebase (irréversible)
+    from app.billing.service import cancel_subscription
+    await cancel_subscription(subscription_id)
     logger.info("Compte %d supprimé à la demande de l'utilisateur", user_id)
 
     async def refresh_group(conv_id: int) -> None:
