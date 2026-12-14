@@ -43,6 +43,7 @@ export default function Navbar() {
   const ACCOUNT_LINKS = [
     { label: t('nav_profile'),   hash: '#/profile', authOnly: true },
     { label: t('nav_shop'),      hash: '#/shop', authOnly: true },
+    { label: t('nav_purchases'), hash: '#/purchases', authOnly: true },
     { label: t('nav_settings'),  hash: '#/settings'  },
     // Dashboard administrateur : visible des seuls administrateurs
     ...(user?.is_admin ? [{ label: t('nav_admin'), hash: '#/admin', authOnly: true }] : []),
@@ -177,6 +178,7 @@ function AccountMenu({
   const links = [
     { hash: '#/profile', label: t('nav_profile') },
     { hash: '#/shop', label: t('nav_shop') },
+    { hash: '#/purchases', label: t('nav_purchases') },
     { hash: '#/settings', label: t('nav_settings') },
     ...(user?.is_admin ? [{ hash: '#/admin', label: t('nav_admin') }] : []),
   ];

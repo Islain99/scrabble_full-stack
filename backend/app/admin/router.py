@@ -740,6 +740,17 @@ async def _set_default(db: AsyncSession, tier: SubscriptionTier) -> None:
     await db.execute(update(User).where(User.tier_id == tier.id).values(tier_id=None, tier_expires_at=None))
 
 
+async def _check_prices(pairs: list[tuple[str, Optional[str]]]) -> None:
+    """Refuse un prix Stripe qui ne convient pas à son champ (mensuel, annuel, ponctuel)."""
+    if not billing_service.enabled():
+        return
+    for slot, pid in pairs:
+        if pid:
+            issue = await billing_service.check_price(pid, slot)
+            if issue:
+                raise HTTPException(status_code=400, detail=issue)
+
+
 @router.get("/tiers", response_model=list[TierAdminOut], summary="Niveaux d'abonnement")
 async def admin_tiers(_admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
     return await _tiers_out(db)
@@ -755,6 +766,7 @@ async def create_tier(body: TierIn, admin: User = Depends(require_admin), db: As
     fields = body.model_dump(exclude_none=True, exclude={"is_default"})
     for key in ("stripe_price_monthly", "stripe_price_yearly"):
         fields[key] = fields.get(key) or None
+    await _check_prices([("month", fields["stripe_price_monthly"]), ("year", fields["stripe_price_yearly"])])
     tier = SubscriptionTier(**fields)
     db.add(tier)
     await db.flush()
@@ -779,6 +791,7 @@ async def update_tier(tier_id: int, body: TierIn, admin: User = Depends(require_
     make_default = changes.pop("is_default", None)
     if (changes.get("stripe_price_monthly") or changes.get("stripe_price_yearly")) and (make_default or tier.is_default):
         raise HTTPException(status_code=400, detail="Le niveau par défaut ne se vend pas.")
+    await _check_prices([("month", changes.get("stripe_price_monthly")), ("year", changes.get("stripe_price_yearly"))])
     for field, value in changes.items():
         if field in ("stripe_price_monthly", "stripe_price_yearly"):
             value = value or None
@@ -786,6 +799,7 @@ async def update_tier(tier_id: int, body: TierIn, admin: User = Depends(require_
     if make_default and not tier.is_default:
         await _set_default(db, tier)
         changes["is_default"] = True
+    billing_service.clear_price_cache()
     if changes:
         log_action(db, admin, "tier.update", target_type="tier", target_id=tier.id,
                    details={"slug": tier.slug, "changed": sorted(changes)})
@@ -1490,6 +1504,7 @@ async def create_pack(body: PackIn, admin: User = Depends(require_admin), db: As
         raise HTTPException(status_code=422, detail="Identifiant, noms, crédits et prix Stripe sont requis.")
     if (await db.execute(select(CreditPack.id).where(CreditPack.slug == body.slug))).first():
         raise HTTPException(status_code=409, detail="Cet identifiant est déjà pris.")
+    await _check_prices([("once", body.stripe_price_id)])
     pack = CreditPack(**body.model_dump(exclude_none=True))
     db.add(pack)
     await db.flush()
@@ -1508,6 +1523,7 @@ async def update_pack(pack_id: int, body: PackIn, admin: User = Depends(require_
     if "slug" in changes and changes["slug"] != pack.slug:
         if (await db.execute(select(CreditPack.id).where(CreditPack.slug == changes["slug"]))).first():
             raise HTTPException(status_code=409, detail="Cet identifiant est déjà pris.")
+    await _check_prices([("once", changes.get("stripe_price_id"))])
     for field, value in changes.items():
         setattr(pack, field, value)
     if changes:

@@ -14,3 +14,19 @@ export const startCheckout = async (body) => (await api.post('/billing/checkout'
 
 /** Portail client Stripe (carte, résiliation, factures). */
 export const openPortal = async () => (await api.post('/billing/portal')).data.url;
+
+/** Retour de Stripe : confirme le paiement et verse ce qui est dû → { state, kind, purchase, credits, subscription } */
+export const confirmCheckout = async (sessionId) =>
+  (await api.get(`/billing/checkout/${encodeURIComponent(sessionId)}`)).data;
+
+/** Relit mes achats chez Stripe (rattrapage) → { recovered, credits, subscription } */
+export const syncPurchases = async () => (await api.post('/billing/sync')).data;
+
+/** Adresse du reçu Stripe d'un achat. */
+export const purchaseReceipt = async (id) => (await api.get(`/billing/purchases/${id}/receipt`)).data.url;
+
+/** Admin : vérifications de la configuration Stripe → { mode, webhook_url, checks } */
+export const getBillingHealth = async () => (await api.get('/billing/admin/health')).data;
+
+/** Admin : rattrape les achats d'un joueur → { recovered, credits, subscription } */
+export const adminSyncUser = async (userId) => (await api.post(`/billing/admin/users/${userId}/sync`)).data;

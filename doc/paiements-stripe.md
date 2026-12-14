@@ -7,7 +7,21 @@ fait dans le portail client de Stripe. Sans `STRIPE_SECRET_KEY`, la boutique
 reste fermée et rien ne change pour les joueurs.
 
 Les crédits et le niveau sont versés par le serveur quand Stripe confirme le
-paiement (webhook), jamais au simple retour du navigateur.
+paiement, jamais sur la foi du navigateur :
+
+- **Au retour de Stripe**, la page de confirmation appelle
+  `GET /api/v2/billing/checkout/{session}` : le serveur relit la session chez Stripe
+  et verse tout de suite les crédits et le niveau. Le joueur voit chaque étape.
+- **Le webhook** reste indispensable pour ce qui arrive sans le joueur :
+  renouvellements, résiliations, paiements différés, remboursements.
+- Les deux chemins utilisent les mêmes références Stripe : rien n'est jamais versé
+  deux fois, quel que soit l'ordre d'arrivée.
+- **Rattrapage** : « Mes achats → Actualiser depuis Stripe » (joueur) et la fiche
+  joueur → « Rattraper ses achats Stripe » (admin) relisent chez Stripe
+  l'abonnement, les factures et les packs payés, et versent ce qui manque.
+
+Dashboard admin → **Paiements** vérifie toute la configuration ci-dessous et dit
+quoi corriger.
 
 Commencer en **mode test**, et ne passer en mode réel qu'après les vérifications
 de la section 5.
@@ -19,7 +33,10 @@ de la section 5.
 | Un produit par niveau vendu (« Or », « Diamant »…) | Récurrent, mensuel et/ou annuel, en CAD | Or : 4,99 $/mois et 49,99 $/an |
 | Un produit par pack de crédits | Paiement unique, en CAD | 500 crédits : 2,99 $ |
 
-Noter l'identifiant de chaque prix (`price_…`).
+Noter l'identifiant de chaque prix (`price_…`). Les deux prix d'un niveau
+(mensuel et annuel) vont dans **le même produit** : produit → Tarification →
+« + Ajouter un autre prix ». L'admin refuse un prix collé dans le mauvais champ
+(annuel dans « mensuel », récurrent dans un pack…).
 
 ## 2. Portail client (Stripe → Paramètres → Billing → Portail client)
 
@@ -42,7 +59,10 @@ Noter l'identifiant de chaque prix (`price_…`).
   - `customer.subscription.resumed`
   - `invoice.paid`
   - `charge.refunded`
-- Noter le secret de signature (`whsec_…`).
+- Charge utile : **instantané** (snapshot), pas « légère » (thin).
+- Noter le secret de signature (`whsec_…`). Chaque webhook a son propre secret, et
+  le mode test et le mode réel aussi. Plusieurs secrets peuvent être donnés,
+  séparés par des virgules (ex. le webhook du dashboard et celui de la Stripe CLI).
 
 ## 4. Variables d'environnement
 
@@ -76,7 +96,21 @@ Puis dans le dashboard admin :
 En local, `stripe listen --forward-to localhost:8000/api/v2/billing/webhook`
 (Stripe CLI) envoie les événements au backend et affiche le `whsec_…` à utiliser.
 
-## 6. Règles à connaître
+## 6. Dépannage
+
+| Symptôme | Cause probable | Où regarder |
+| --- | --- | --- |
+| Paiement accepté, rien au retour | `PUBLIC_APP_URL` faux : le retour n'arrive pas sur le site | Admin → Paiements, « Adresse de retour » |
+| Crédits du retour OK, mais pas les renouvellements ni les résiliations | Webhook absent, mauvaise adresse ou mauvais secret | Admin → Paiements ; Stripe → Webhooks → Tentatives |
+| Webhook en 400 | `STRIPE_WEBHOOK_SECRET` d'un autre webhook ou de l'autre mode | Journaux Railway : « signature invalide » |
+| Webhook en 404/405 | Adresse du site web au lieu de celle de l'API | L'adresse à copier est dans Admin → Paiements |
+| Webhook en 503 | `STRIPE_WEBHOOK_SECRET` vide | Variables Railway |
+| Un niveau sans prix mensuel ou annuel dans la boutique | Prix introuvable avec la clé (mode test/réel), archivé, ou non mensuel/annuel | Admin → Paiements, ligne des prix |
+
+Un achat manqué se rattrape sans risque de double versement : « Actualiser depuis
+Stripe » dans Mes achats, ou depuis la fiche du joueur.
+
+## 7. Règles à connaître
 
 - **Android (Capacitor)** : les achats sont masqués dans l'app (Google Play exige
   son propre système de paiement pour les biens numériques). Un abonnement

@@ -25,6 +25,7 @@ import AdminJournal from '../components/admin/AdminJournal';
 import AdminSettings from '../components/admin/AdminSettings';
 import AdminPrivacy from '../components/admin/AdminPrivacy';
 import AdminSubscriptions from '../components/admin/AdminSubscriptions';
+import AdminPayments from '../components/admin/AdminPayments';
 import AdminCredits from '../components/admin/AdminCredits';
 import AdminMessaging from '../components/admin/AdminMessaging';
 import AdminProfileFields from '../components/admin/AdminProfileFields';
@@ -39,6 +40,7 @@ const SECTIONS = [
   { id: 'privacy',       icon: '§', ready: true },
   { id: 'subscriptions', icon: '★', ready: true },
   { id: 'credits',       icon: '◎', ready: true },
+  { id: 'payments',      icon: '$', ready: true },
   { id: 'messaging',     icon: '✉', ready: true },
   { id: 'profile',       icon: '▤', ready: true },
   { id: 'publications',  icon: '✦', ready: true },
@@ -82,6 +84,7 @@ export default function AdminPage() {
   else if (section === 'privacy') body = <AdminPrivacy />;
   else if (section === 'subscriptions') body = <AdminSubscriptions />;
   else if (section === 'credits') body = <AdminCredits />;
+  else if (section === 'payments') body = <AdminPayments />;
   else if (section === 'messaging') body = <AdminMessaging />;
   else if (section === 'profile') body = <AdminProfileFields />;
   else if (section === 'publications') body = <AdminPublications />;

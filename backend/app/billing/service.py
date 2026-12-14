@@ -5,9 +5,14 @@
 #   - Abonnements : Stripe Checkout (mode subscription), puis le webhook tient le
 #     niveau du joueur à jour (customer.subscription.*). Chaque facture payée
 #     verse les crédits mensuels du niveau (invoice.paid).
-#   - Packs de crédits : Checkout (mode payment) ; les crédits sont versés au
-#     webhook checkout.session.completed, jamais au retour du navigateur.
+#   - Packs de crédits : Checkout (mode payment) ; les crédits sont versés quand
+#     Stripe confirme le paiement (lu chez Stripe, jamais sur la foi du navigateur).
 #   - Gestion de l'abonnement (carte, résiliation, factures) : portail client Stripe.
+#   - Au retour de Stripe, l'application confirme elle-même le paiement
+#     (confirm_checkout) : le joueur reçoit ses crédits et son niveau sans attendre
+#     le webhook. Le webhook reste nécessaire pour les renouvellements, les
+#     résiliations et les remboursements. Les deux chemins sont idempotents.
+#   - sync_customer rattrape tout achat manqué (webhook absent ou en panne).
 #
 # Les prix (montant, devise, périodicité) vivent dans Stripe ; l'application ne
 # garde que leurs identifiants (price_…). Aucun numéro de carte ne passe par nous.
@@ -114,10 +119,13 @@ async def price_info(price_ids: list[str]) -> dict[str, dict]:
             continue
         if not _get(price, "active", default=True):
             continue
+        interval = _get(price, "recurring", "interval")
+        if interval and int(_get(price, "recurring", "interval_count", default=1)) != 1:
+            interval = f"{interval}*{_get(price, 'recurring', 'interval_count')}"   # ex. tous les 3 mois : non vendu
         info = {
             "amount": _get(price, "unit_amount", default=0),
             "currency": str(_get(price, "currency", default="cad")).upper(),
-            "interval": _get(price, "recurring", "interval"),
+            "interval": interval,
         }
         _price_cache[pid] = (now, info)
         out[pid] = info
@@ -147,8 +155,11 @@ async def ensure_customer(db: AsyncSession, user: User) -> str:
 
 
 def _return_urls() -> tuple[str, str]:
+    # Stripe remplace {CHECKOUT_SESSION_ID} ; il est placé dans la vraie chaîne de
+    # requête (avant le #) pour que la page de retour puisse confirmer le paiement.
     base = get_settings().public_app_url
-    return f"{base}/#/shop?checkout=success", f"{base}/#/shop?checkout=canceled"
+    return (f"{base}/?checkout_session={{CHECKOUT_SESSION_ID}}#/shop?checkout=success",
+            f"{base}/#/shop?checkout=canceled")
 
 
 def _accept_terms(user: User, version: str) -> None:
@@ -441,3 +452,312 @@ def subscription_view(user: User) -> dict:
         "period_end": renews,
         "can_manage": bool(user.stripe_customer_id),
     }
+
+
+# ── Confirmation au retour de Stripe ──────────────────────────────
+# Le joueur revient de Checkout avec l'identifiant de sa session : on la relit
+# chez Stripe (source de vérité) et on verse ce qui est dû, sans attendre le
+# webhook. Même traitement, mêmes références que le webhook : rien n'est versé
+# deux fois, quel que soit l'ordre d'arrivée.
+
+SESSION_PREFIX = "cs_"
+
+
+def _owned_by(user: User, obj: dict) -> bool:
+    ids = {str(_get(obj, "metadata", "user_id") or ""), str(_get(obj, "client_reference_id") or "")}
+    customer = _get(obj, "customer")
+    if isinstance(customer, dict):
+        customer = customer.get("id")
+    return str(user.id) in ids or (bool(customer) and customer == user.stripe_customer_id)
+
+
+async def _purchase_by_ref(db: AsyncSession, ref: Optional[str]) -> Optional[Purchase]:
+    if not ref:
+        return None
+    return (await db.execute(select(Purchase).where(Purchase.stripe_ref == ref))).scalar_one_or_none()
+
+
+async def _retrieve(kind: str, obj_or_id: Any, **params) -> Optional[dict]:
+    """Objet Stripe : déjà développé (dict) ou relu à partir de son identifiant."""
+    if not obj_or_id:
+        return None
+    if isinstance(obj_or_id, dict) or hasattr(obj_or_id, "keys"):
+        return obj_or_id
+    api = {"subscription": client().v1.subscriptions, "invoice": client().v1.invoices}[kind]
+    return await api.retrieve_async(obj_or_id, params=params or None)
+
+
+async def confirm_checkout(db: AsyncSession, user: User, session_id: str) -> dict:
+    """
+    État d'un paiement Checkout pour la page de retour :
+      done        payé et versé (crédits, niveau)
+      processing  payé ou en cours chez Stripe, pas encore versé (on réessaie)
+      pending     paiement différé (virement…) : versé à la confirmation de la banque
+      open        session non payée (le joueur est revenu sans payer)
+      expired     session expirée
+    """
+    if not session_id.startswith(SESSION_PREFIX) or len(session_id) > 255:
+        raise BillingError("Paiement introuvable.", 404)
+    try:
+        session = await client().v1.checkout.sessions.retrieve_async(
+            session_id, params={"expand": ["subscription", "invoice"]})
+    except BillingError:
+        raise
+    except Exception as exc:
+        if getattr(exc, "http_status", None) == 404:
+            raise BillingError("Paiement introuvable.", 404)
+        logger.warning("Session %s illisible : %s", session_id, exc)
+        raise BillingError("Stripe ne répond pas pour le moment. Nouvel essai dans un instant.", 502)
+    if not _owned_by(user, session):
+        raise BillingError("Paiement introuvable.", 404)
+
+    mode = _get(session, "mode")
+    out: dict[str, Any] = {"kind": "subscription" if mode == "subscription" else "credits",
+                           "state": "processing", "purchase": None}
+    status, paid = _get(session, "status"), _get(session, "payment_status")
+    if status == "expired":
+        out["state"] = "expired"
+        return out
+    if status == "open":
+        out["state"] = "open"
+        return out
+    if paid not in ("paid", "no_payment_required"):
+        out["state"] = "pending"
+        return out
+
+    if mode == "payment":
+        await _credits_paid(db, session)
+        purchase = await _purchase_by_ref(db, _get(session, "id"))
+    else:
+        sub = await _retrieve("subscription", _get(session, "subscription"))
+        if sub:
+            await sync_subscription(db, sub)
+        inv = await _retrieve("invoice", _get(session, "invoice"))
+        if inv and _get(inv, "status") == "paid":
+            await _invoice_paid(db, inv)
+        purchase = await _purchase_by_ref(db, _get(inv, "id"))
+        if purchase is None and user.stripe_subscription_id and user.stripe_status in ACTIVE_STATUSES:
+            out["state"] = "done"                 # niveau actif ; la facture suivra
+    if purchase is not None:
+        out["state"] = "done"
+        out["purchase"] = purchase
+    return out
+
+
+# ── Rattrapage : relit chez Stripe tout ce qui concerne le joueur ─
+
+async def sync_customer(db: AsyncSession, user: User) -> int:
+    """Abonnement, factures payées et packs payés du client Stripe ; renvoie le nombre d'achats rattrapés."""
+    if not user.stripe_customer_id:
+        return 0
+    c, cid = client(), user.stripe_customer_id
+    before = await _purchase_count(db, user)
+
+    subs = _get(await c.v1.subscriptions.list_async(params={"customer": cid, "status": "all", "limit": 10}),
+                "data", default=[])
+    if subs:
+        current = next((x for x in subs if _get(x, "status") in ACTIVE_STATUSES), None) \
+            or next((x for x in subs if _get(x, "id") == user.stripe_subscription_id), None) or subs[0]
+        await sync_subscription(db, current)
+
+    for inv in _get(await c.v1.invoices.list_async(params={"customer": cid, "status": "paid", "limit": 24}),
+                    "data", default=[]):
+        await _invoice_paid(db, inv)
+
+    for sess in _get(await c.v1.checkout.sessions.list_async(params={"customer": cid, "status": "complete", "limit": 24}),
+                     "data", default=[]):
+        if _get(sess, "mode") == "payment":
+            await _credits_paid(db, sess)
+
+    recovered = await _purchase_count(db, user) - before
+    if recovered:
+        logger.warning("Joueur %d : %d achat(s) rattrapé(s) chez Stripe (webhook manqué ?)", user.id, recovered)
+    return recovered
+
+
+async def _purchase_count(db: AsyncSession, user: User) -> int:
+    from sqlalchemy import func
+    return (await db.execute(select(func.count()).select_from(Purchase).where(Purchase.user_id == user.id))).scalar_one()
+
+
+# ── Reçu d'un achat (page Stripe) ─────────────────────────────────
+
+async def receipt_url(purchase: Purchase) -> str:
+    """Reçu ou facture Stripe d'un achat, lu à la demande (les liens Stripe expirent)."""
+    c, ref = client(), purchase.stripe_ref
+    url = None
+    try:
+        if ref.startswith("in_"):
+            inv = await c.v1.invoices.retrieve_async(ref)
+            url = _get(inv, "hosted_invoice_url") or _get(inv, "invoice_pdf")
+        elif ref.startswith(SESSION_PREFIX):
+            sess = await c.v1.checkout.sessions.retrieve_async(
+                ref, params={"expand": ["invoice", "payment_intent.latest_charge"]})
+            url = (_get(sess, "invoice", "hosted_invoice_url")
+                   or _get(sess, "payment_intent", "latest_charge", "receipt_url"))
+    except Exception as exc:
+        logger.warning("Reçu de l'achat %d illisible : %s", purchase.id, exc)
+        raise BillingError("Le reçu n'est pas disponible pour le moment.", 502)
+    if not url:
+        raise BillingError("Aucun reçu pour cet achat.", 404)
+    return url
+
+
+# ── Vérification des prix (dashboard admin) ──────────────────────
+
+PRICE_SLOTS = {"month": "un prix récurrent mensuel", "year": "un prix récurrent annuel", "once": "un prix ponctuel (paiement unique)"}
+
+
+async def check_price(price_id: str, slot: str) -> Optional[str]:
+    """Problème du prix pour cet emplacement (month | year | once), ou None s'il convient."""
+    try:
+        price = await client().v1.prices.retrieve_async(price_id)
+    except BillingError:
+        raise
+    except Exception:
+        return (f"Le prix {price_id} est introuvable avec la clé Stripe en place "
+                f"(mode {key_mode() or '?'}). Vérifiez l'identifiant et le mode test/réel.")
+    if not _get(price, "active", default=True):
+        return f"Le prix {price_id} est archivé dans Stripe."
+    interval = _get(price, "recurring", "interval")
+    count = int(_get(price, "recurring", "interval_count", default=1) or 1)
+    actual = "once" if not interval else (interval if count == 1 else None)
+    if actual != slot:
+        what = {"month": "mensuel", "year": "annuel", "once": "ponctuel (paiement unique)"}.get(
+            actual, f"facturé tous les {count} {interval}")
+        hint = {"month": " Collez-le dans le champ « prix mensuel ».",
+                "year": " Collez-le dans le champ « prix annuel ».",
+                "once": " Un prix ponctuel sert aux packs de crédits."}.get(actual or "", "")
+        if slot == "once":
+            hint = " Un pack de crédits demande un prix ponctuel."
+        return f"Le prix {price_id} est {what} ; ce champ attend {PRICE_SLOTS[slot]}.{hint}"
+    return None
+
+
+def key_mode() -> Optional[str]:
+    key = get_settings().STRIPE_SECRET_KEY or ""
+    if key.startswith(("sk_live_", "rk_live_")):
+        return "live"
+    if key.startswith(("sk_test_", "rk_test_")):
+        return "test"
+    return None
+
+
+def webhook_secrets() -> list[str]:
+    """Un ou plusieurs secrets (séparés par des virgules) : dashboard et Stripe CLI, par exemple."""
+    return [x.strip() for x in (get_settings().STRIPE_WEBHOOK_SECRET or "").split(",") if x.strip()]
+
+
+# ── Santé des paiements (dashboard admin) ─────────────────────────
+
+WEBHOOK_PATH = "/api/v2/billing/webhook"
+REQUIRED_EVENTS = (
+    "checkout.session.completed", "checkout.session.async_payment_succeeded",
+    "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
+    "customer.subscription.paused", "customer.subscription.resumed",
+    "invoice.paid", "charge.refunded",
+)
+
+
+def _check(key: str, level: str, title: str, detail: str = "") -> dict:
+    return {"key": key, "level": level, "title": title, "detail": detail}
+
+
+def _strip_scheme(url: str) -> str:
+    return url.split("://", 1)[-1].rstrip("/").lower()
+
+
+async def health(db: AsyncSession, api_base: str) -> dict:
+    """Liste de vérifications (ok | warn | error) avec, pour chaque problème, quoi faire."""
+    from sqlalchemy import func
+    settings = get_settings()
+    checks: list[dict] = []
+    mode = key_mode()
+    if not settings.STRIPE_SECRET_KEY:
+        checks.append(_check("key", "error", "Clé Stripe absente",
+                             "Ajoutez STRIPE_SECRET_KEY dans Railway : la boutique reste fermée sans elle."))
+        return {"mode": None, "checks": checks, "webhook_url": api_base.rstrip("/") + WEBHOOK_PATH}
+    checks.append(_check("key", "ok" if mode else "warn",
+                         f"Clé Stripe en mode {'test' if mode == 'test' else 'réel' if mode == 'live' else 'inconnu'}",
+                         "" if mode else "La clé ne commence ni par sk_test_ ni par sk_live_."))
+
+    expected = api_base.rstrip("/") + WEBHOOK_PATH
+    secrets = webhook_secrets()
+    checks.append(_check("secret", "ok" if secrets else "error",
+                         "Secret du webhook configuré" if secrets else "Secret du webhook absent",
+                         "" if secrets else "Ajoutez STRIPE_WEBHOOK_SECRET (whsec_…) dans Railway : sans lui, Stripe ne peut "
+                                            "pas prévenir l'application des renouvellements et des résiliations."))
+
+    # Le webhook existe-t-il chez Stripe, au bon endroit, avec les bons événements ?
+    try:
+        endpoints = _get(await client().v1.webhook_endpoints.list_async(params={"limit": 100}), "data", default=[])
+        mine = [e for e in endpoints if _strip_scheme(_get(e, "url", default="")) == _strip_scheme(expected)]
+        if not mine:
+            others = ", ".join(_get(e, "url", default="") for e in endpoints) or "aucun"
+            checks.append(_check("endpoint", "error", "Aucun webhook Stripe ne pointe vers l'API",
+                                 f"Dans Stripe (mode {'test' if mode == 'test' else 'réel'}) → Développeurs → Webhooks, "
+                                 f"ajoutez l'adresse {expected}. Webhooks existants : {others}."))
+        else:
+            ep = mine[0]
+            enabled = set(_get(ep, "enabled_events", default=[]))
+            missing = [] if "*" in enabled else [e for e in REQUIRED_EVENTS if e not in enabled]
+            if _get(ep, "status") != "enabled":
+                checks.append(_check("endpoint", "error", "Webhook désactivé dans Stripe",
+                                     "Réactivez-le dans Développeurs → Webhooks."))
+            elif missing:
+                checks.append(_check("endpoint", "error", "Événements manquants sur le webhook",
+                                     "Ajoutez : " + ", ".join(missing) + "."))
+            else:
+                checks.append(_check("endpoint", "ok", "Webhook Stripe en place", expected))
+    except BillingError:
+        raise
+    except Exception as exc:
+        checks.append(_check("endpoint", "warn", "Webhooks Stripe non vérifiés",
+                             f"La liste des webhooks n'a pas pu être lue ({exc.__class__.__name__}). "
+                             f"Adresse attendue : {expected}"))
+
+    # Stripe a-t-il déjà réussi à nous joindre ?
+    last = (await db.execute(select(StripeEvent).order_by(StripeEvent.received_at.desc()).limit(1))).scalar_one_or_none()
+    total = (await db.execute(select(func.count()).select_from(StripeEvent))).scalar_one()
+    if last is None:
+        checks.append(_check("events", "error" if secrets else "warn", "Aucun événement Stripe reçu",
+                             "Après un paiement test, Stripe → Webhooks → l'adresse → « Tentatives » montre la réponse "
+                             "de l'API : 400 = secret incorrect (whsec_ d'un autre webhook ou du mauvais mode), "
+                             "404/405 = mauvaise adresse, 503 = secret absent."))
+    else:
+        when = _aware(last.received_at)
+        checks.append(_check("events", "ok", f"{total} événement(s) Stripe reçu(s)",
+                             f"Dernier : {last.type}, le {when:%Y-%m-%d à %H:%M} UTC."))
+
+    # Les prix collés dans l'admin correspondent-ils à leur emplacement ?
+    tiers = (await db.execute(select(SubscriptionTier).order_by(SubscriptionTier.sort_order))).scalars().all()
+    packs = (await db.execute(select(CreditPack).where(CreditPack.active.is_(True)))).scalars().all()
+    problems, count = [], 0
+    for tier in tiers:
+        for slot, pid in (("month", tier.stripe_price_monthly), ("year", tier.stripe_price_yearly)):
+            if pid:
+                count += 1
+                issue = await check_price(pid, slot)
+                if issue:
+                    problems.append(f"{tier.name_fr} : {issue}")
+    for pack in packs:
+        count += 1
+        issue = await check_price(pack.stripe_price_id, "once")
+        if issue:
+            problems.append(f"{pack.name_fr} : {issue}")
+    if problems:
+        checks.append(_check("prices", "error", f"{len(problems)} prix à corriger", "\n".join(problems)))
+    elif count:
+        checks.append(_check("prices", "ok", f"{count} prix vérifié(s)", "Montants et périodicités conformes."))
+    else:
+        checks.append(_check("prices", "warn", "Aucun prix configuré",
+                             "Collez les identifiants price_… dans Abonnements et Packs de crédits."))
+
+    site = settings.public_app_url
+    if "localhost" in site or "127.0.0.1" in site:
+        checks.append(_check("url", "warn" if mode == "test" else "error", "Adresse de retour locale",
+                             f"Après le paiement, Stripe renverra le joueur vers {site}. "
+                             "Renseignez PUBLIC_APP_URL (adresse du site) dans Railway."))
+    else:
+        checks.append(_check("url", "ok", "Adresse de retour après paiement", site))
+    return {"mode": mode, "checks": checks, "webhook_url": expected}
