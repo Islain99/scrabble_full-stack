@@ -39,6 +39,7 @@ const PrivacyPage     = lazy(() => import('./pages/PrivacyPage'));
 const AdminPage       = lazy(() => import('./pages/AdminPage'));
 const CreditsPage     = lazy(() => import('./pages/CreditsPage'));
 const ShopPage        = lazy(() => import('./pages/ShopPage'));
+const PurchasesPage        = lazy(() => import('./pages/PurchasesPage'));
 const TermsPage       = lazy(() => import('./pages/TermsPage'));
 
 import './index.css';
@@ -46,6 +47,7 @@ import './styles/mobile.css';
 import './styles/desktop.css';
 import './styles/navbar.css';
 import './styles/game.css';
+import './styles/payments.css';
 import './styles/account.css';
 import { listenPushClicks } from './utils/push';
 import { TutorialProvider } from './context/TutorialContext';
@@ -137,6 +139,11 @@ function Router() {
     if (route === '#/shop') return (
       <ProtectedRoute>
         <ShopPage />
+      </ProtectedRoute>
+    );
+    if (route === '#/purchases') return (
+      <ProtectedRoute>
+        <PurchasesPage />
       </ProtectedRoute>
     );
     if (route === '#/admin' || route.startsWith('#/admin/')) return (

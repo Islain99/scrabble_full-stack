@@ -1,14 +1,20 @@
 # app/billing/router.py
 #
-#   GET  /billing/offers     niveaux et packs en vente, avec leurs prix (public)
-#   GET  /billing/me         mon abonnement et mes achats
-#   POST /billing/checkout   ouvre un paiement Stripe Checkout → {url}
-#   POST /billing/portal     ouvre le portail client Stripe → {url}
-#   POST /billing/webhook    événements Stripe (signature vérifiée)
+#   GET  /billing/offers                 niveaux et packs en vente, avec leurs prix (public)
+#   GET  /billing/me                     mon abonnement et mes achats
+#   POST /billing/checkout               ouvre un paiement Stripe Checkout → {url}
+#   GET  /billing/checkout/{session_id}  retour de Stripe : confirme et verse (sans attendre le webhook)
+#   POST /billing/sync                   relit mes achats chez Stripe (rattrapage)
+#   GET  /billing/purchases/{id}/receipt reçu Stripe d'un achat → {url}
+#   POST /billing/portal                 ouvre le portail client Stripe → {url}
+#   POST /billing/webhook                événements Stripe (signature vérifiée)
+#   GET  /billing/admin/health           vérifications de la configuration (admin)
+#   POST /billing/admin/users/{id}/sync  rattrapage des achats d'un joueur (admin)
 from __future__ import annotations
 
 import json
 import logging
+import time
 from datetime import datetime, timezone
 from typing import Literal, Optional
 
@@ -17,10 +23,10 @@ from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.admin.deps import log_action, require_admin
 from app.auth.dependencies import get_current_user
 from app.billing import service
 from app.billing.models import CreditPack, Purchase
-from app.core.config import get_settings
 from app.db.database import get_db
 from app.db.models import User
 from app.economy import service as economy
@@ -89,6 +95,38 @@ class PurchaseOut(BaseModel):
     status: str
     created_at: datetime
 
+    @classmethod
+    def of(cls, p: Purchase) -> "PurchaseOut":
+        return cls(id=p.id, kind=p.kind, description=p.description, amount=p.amount, currency=p.currency,
+                   credits=p.credits, status=p.status, created_at=_as_utc(p.created_at))
+
+
+class ConfirmOut(BaseModel):
+    state: Literal["done", "processing", "pending", "open", "expired"]
+    kind: Literal["credits", "subscription"]
+    purchase: Optional[PurchaseOut] = None
+    credits: int                    # solde après
+    subscription: "SubscriptionOut"
+
+
+class SyncOut(BaseModel):
+    recovered: int
+    credits: int
+    subscription: "SubscriptionOut"
+
+
+class HealthCheckOut(BaseModel):
+    key: str
+    level: Literal["ok", "warn", "error"]
+    title: str
+    detail: str
+
+
+class HealthOut(BaseModel):
+    mode: Optional[str]
+    webhook_url: str
+    checks: list[HealthCheckOut]
+
 
 class BillingMeOut(BaseModel):
     subscription: SubscriptionOut
@@ -117,6 +155,12 @@ class UrlOut(BaseModel):
     url: str
 
 
+def _subscription(user: User) -> SubscriptionOut:
+    view = service.subscription_view(user)
+    view["period_end"] = _as_utc(view["period_end"])
+    return SubscriptionOut(**view)
+
+
 def _error(exc: service.BillingError) -> HTTPException:
     return HTTPException(status_code=exc.status, detail=str(exc))
 
@@ -137,7 +181,11 @@ async def offers(response: Response, db: AsyncSession = Depends(get_db)):
     )
     tier_out = []
     for t in tiers:
-        month, year = prices.get(t.stripe_price_monthly or ""), prices.get(t.stripe_price_yearly or "")
+        # Chaque prix va dans la case de sa vraie périodicité (lue chez Stripe), quel que
+        # soit le champ où il a été collé ; un prix ponctuel ou « tous les 3 mois » est ignoré.
+        found = [prices.get(p) for p in (t.stripe_price_monthly, t.stripe_price_yearly) if p and prices.get(p)]
+        month = next((x for x in found if x["interval"] == "month"), None)
+        year = next((x for x in found if x["interval"] == "year"), None)
         if not month and not year:
             continue
         tier_out.append(TierOfferOut(
@@ -147,23 +195,19 @@ async def offers(response: Response, db: AsyncSession = Depends(get_db)):
         ))
     pack_out = [PackOfferOut(id=p.id, name_fr=p.name_fr, name_en=p.name_en, credits=p.credits,
                              price=PriceOut(**prices[p.stripe_price_id]))
-                for p in packs if p.stripe_price_id in prices]
+                for p in packs if p.stripe_price_id in prices and not prices[p.stripe_price_id]["interval"]]
     return OffersOut(enabled=True, terms_version=service.TERMS_VERSION, tiers=tier_out, packs=pack_out)
 
 
 @router.get("/me", response_model=BillingMeOut, summary="Mon abonnement et mes achats")
 async def billing_me(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
     rows = (await db.execute(
-        select(Purchase).where(Purchase.user_id == user.id).order_by(Purchase.id.desc()).limit(50)
+        select(Purchase).where(Purchase.user_id == user.id).order_by(Purchase.created_at.desc(), Purchase.id.desc()).limit(100)
     )).scalars()
-    view = service.subscription_view(user)
-    view["period_end"] = _as_utc(view["period_end"])
     return BillingMeOut(
-        subscription=SubscriptionOut(**view),
+        subscription=_subscription(user),
         terms_accepted_version=user.terms_accepted_version,
-        purchases=[PurchaseOut(id=p.id, kind=p.kind, description=p.description, amount=p.amount,
-                               currency=p.currency, credits=p.credits, status=p.status,
-                               created_at=_as_utc(p.created_at)) for p in rows],
+        purchases=[PurchaseOut.of(p) for p in rows],
     )
 
 
@@ -193,18 +237,117 @@ async def portal(user: User = Depends(get_current_user), db: AsyncSession = Depe
         raise _error(exc)
 
 
+@router.get("/checkout/{session_id}", response_model=ConfirmOut, summary="Retour de Stripe : confirmer le paiement")
+async def confirm(session_id: str, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    """
+    Appelé par la page de retour, plusieurs fois au besoin : relit la session chez
+    Stripe et verse les crédits ou active le niveau dès que Stripe dit « payé ».
+    """
+    try:
+        result = await service.confirm_checkout(db, user, session_id)
+    except service.BillingError as exc:
+        raise _error(exc)
+    await db.flush()
+    await db.refresh(user)
+    return ConfirmOut(state=result["state"], kind=result["kind"],
+                      purchase=PurchaseOut.of(result["purchase"]) if result["purchase"] else None,
+                      credits=user.credits or 0, subscription=_subscription(user))
+
+
+# Rattrapage à la demande : au plus une fois toutes les 20 secondes par joueur
+_last_sync: dict[int, float] = {}
+SYNC_EVERY = 20.0
+
+
+@router.post("/sync", response_model=SyncOut, summary="Relire mes achats chez Stripe")
+async def sync(user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    now = time.monotonic()
+    if now - _last_sync.get(user.id, -SYNC_EVERY) < SYNC_EVERY:
+        raise HTTPException(status_code=429, detail="Patientez quelques secondes avant de réessayer.")
+    _last_sync[user.id] = now
+    try:
+        recovered = await service.sync_customer(db, user)
+    except service.BillingError as exc:
+        raise _error(exc)
+    except Exception as exc:
+        logger.warning("Rattrapage du joueur %d impossible : %s", user.id, exc)
+        raise HTTPException(status_code=502, detail="Stripe ne répond pas pour le moment. Réessayez plus tard.")
+    await db.flush()
+    await db.refresh(user)
+    return SyncOut(recovered=recovered, credits=user.credits or 0, subscription=_subscription(user))
+
+
+@router.get("/purchases/{purchase_id}/receipt", response_model=UrlOut, summary="Reçu Stripe d'un achat")
+async def receipt(purchase_id: int, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    purchase = await db.get(Purchase, purchase_id)
+    if purchase is None or purchase.user_id != user.id:
+        raise HTTPException(status_code=404, detail="Achat introuvable.")
+    try:
+        return UrlOut(url=await service.receipt_url(purchase))
+    except service.BillingError as exc:
+        raise _error(exc)
+
+
+# ── Administration ────────────────────────────────────────────────
+
+def _api_base(request: Request) -> str:
+    """Adresse publique de l'API (derrière le proxy de Railway, l'hôte vient des en-têtes)."""
+    host = request.headers.get("x-forwarded-host") or request.headers.get("host") or request.url.netloc
+    proto = request.headers.get("x-forwarded-proto") or request.url.scheme
+    return f"{proto.split(',')[0].strip()}://{host.split(',')[0].strip()}"
+
+
+@router.get("/admin/health", response_model=HealthOut, summary="Santé des paiements (admin)")
+async def admin_health(request: Request, _admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    return HealthOut(**await service.health(db, _api_base(request)))
+
+
+@router.post("/admin/users/{user_id}/sync", response_model=SyncOut, summary="Rattraper les achats d'un joueur (admin)")
+async def admin_sync(user_id: int, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    user = await db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="Joueur introuvable.")
+    try:
+        recovered = await service.sync_customer(db, user)
+    except service.BillingError as exc:
+        raise _error(exc)
+    except Exception as exc:
+        logger.warning("Rattrapage du joueur %d impossible : %s", user.id, exc)
+        raise HTTPException(status_code=502, detail="Stripe ne répond pas pour le moment.")
+    log_action(db, admin, "billing.sync", target_type="user", target_id=user.id, details={"recovered": recovered})
+    await db.flush()
+    await db.refresh(user)
+    return SyncOut(recovered=recovered, credits=user.credits or 0, subscription=_subscription(user))
+
+
 @router.post("/webhook", include_in_schema=False)
 async def webhook(request: Request, db: AsyncSession = Depends(get_db)):
-    secret = get_settings().STRIPE_WEBHOOK_SECRET
-    if not secret:
+    secrets = service.webhook_secrets()
+    if not secrets:
+        logger.error("Webhook Stripe reçu, mais STRIPE_WEBHOOK_SECRET est vide : événement refusé")
         raise HTTPException(status_code=503, detail="Webhook Stripe non configuré.")
     payload = await request.body()
     import stripe
-    try:
-        stripe.Webhook.construct_event(payload, request.headers.get("stripe-signature"), secret)
-    except (ValueError, stripe.SignatureVerificationError):
+    signature = request.headers.get("stripe-signature")
+    for secret in secrets:
+        try:
+            stripe.Webhook.construct_event(payload, signature, secret)
+            break
+        except (ValueError, stripe.SignatureVerificationError):
+            continue
+    else:
+        logger.error("Webhook Stripe refusé : signature invalide (le whsec_ ne correspond pas à ce webhook "
+                     "ou au mode test/réel)")
         raise HTTPException(status_code=400, detail="Signature invalide.")
     event = json.loads(payload)
-    processed = await service.handle_event(db, event)
+    if "data" not in event or str(event.get("object", "")).startswith("v2."):
+        # Destination « charge utile légère » (thin) : non prise en charge
+        logger.error("Événement Stripe %s ignoré : choisir la charge utile « instantané » (snapshot)", event.get("type"))
+        return {"received": True}
+    try:
+        processed = await service.handle_event(db, event)
+    except Exception:
+        logger.exception("Stripe %s %s : erreur de traitement (Stripe réessaiera)", event.get("type"), event.get("id"))
+        raise
     logger.info("Stripe %s %s%s", event.get("type"), event.get("id"), "" if processed else " (déjà traité)")
     return {"received": True}

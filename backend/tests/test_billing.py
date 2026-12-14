@@ -69,6 +69,11 @@ PRICES = {
     "price_gold_m": {"id": "price_gold_m", "unit_amount": 499, "currency": "cad", "active": True, "recurring": {"interval": "month"}},
     "price_gold_y": {"id": "price_gold_y", "unit_amount": 4999, "currency": "cad", "active": True, "recurring": {"interval": "year"}},
     "price_pack_500": {"id": "price_pack_500", "unit_amount": 299, "currency": "cad", "active": True, "recurring": None},
+    "price_NouveauMensuel1": {"id": "price_NouveauMensuel1", "unit_amount": 599, "currency": "cad", "active": True,
+                              "recurring": {"interval": "month"}},
+    "price_Annuel12345": {"id": "price_Annuel12345", "unit_amount": 4999, "currency": "cad", "active": True,
+                          "recurring": {"interval": "year"}},
+    "price_Pack1200abc": {"id": "price_Pack1200abc", "unit_amount": 599, "currency": "cad", "active": True, "recurring": None},
 }
 
 
@@ -92,7 +97,6 @@ def fake_stripe(monkeypatch, sessions):
         "STRIPE_SECRET_KEY": "sk_test_x", "STRIPE_WEBHOOK_SECRET": SECRET, "PUBLIC_APP_URL": "https://jeu.test",
     })
     monkeypatch.setattr(service, "get_settings", lambda: settings)
-    monkeypatch.setattr(billing_router, "get_settings", lambda: settings)
     monkeypatch.setattr(service, "client", lambda: fake)
     service.clear_price_cache()
     return fake
@@ -158,7 +162,7 @@ async def test_checkout_subscription_creates_session(client, fake_stripe, logged
     params = fake_stripe.v1.checkout.sessions.create_async.calls[0][1]["params"]
     assert params["mode"] == "subscription" and params["line_items"] == [{"price": "price_gold_y", "quantity": 1}]
     assert params["customer"] == "cus_1" and params["locale"] == "fr-CA"
-    assert params["success_url"] == "https://jeu.test/#/shop?checkout=success"
+    assert params["success_url"] == "https://jeu.test/?checkout_session={CHECKOUT_SESSION_ID}#/shop?checkout=success"
     assert params["subscription_data"]["metadata"]["user_id"] == "1"
     user = await _user(sessions)
     assert user.stripe_customer_id == "cus_1" and user.terms_accepted_version == service.TERMS_VERSION
@@ -320,3 +324,140 @@ async def test_admin_packs_crud_and_sales(client, fake_stripe, as_admin):
     assert [p["slug"] for p in r.json()["packs"]] == ["p500"]
     detail = (await client.get("/api/v2/admin/users/1")).json()
     assert detail["purchases"][0]["credits"] == 500
+
+
+# ── Retour de Stripe : confirmation sans attendre le webhook ──────
+
+def _session(mode="payment", status="complete", paid="paid", user_id="1", **extra):
+    base = {"id": "cs_test_1", "object": "checkout.session", "mode": mode, "status": status, "payment_status": paid,
+            "customer": "cus_1", "client_reference_id": user_id, "amount_total": 299, "currency": "cad",
+            "payment_intent": "pi_1", "metadata": {"user_id": user_id, "pack_id": "1", "kind": "credits"}}
+    return base | extra
+
+
+def _invoice(inv_id="in_1", price="price_gold_m", amount=499, status="paid"):
+    return {"id": inv_id, "object": "invoice", "status": status, "customer": "cus_1", "amount_paid": amount,
+            "currency": "cad", "parent": {"subscription_details": {"subscription": "sub_1"}},
+            "lines": {"data": [{"pricing": {"price_details": {"price": price}}}]}}
+
+
+def _with_session(fake, session):
+    fake.v1.checkout.sessions.retrieve_async = _Recorder(lambda sid, params=None: session)
+
+
+async def _customer(sessions):
+    async with sessions() as s, s.begin():
+        (await s.get(User, 1)).stripe_customer_id = "cus_1"
+
+
+async def test_confirm_pack_pays_credits_once_even_with_webhook(client, fake_stripe, logged_in, sessions):
+    await _customer(sessions)
+    _with_session(fake_stripe, _session())
+    r = await client.get(f"{API}/checkout/cs_test_1")
+    body = r.json()
+    assert r.status_code == 200 and body["state"] == "done" and body["kind"] == "credits"
+    assert body["credits"] == 510 and body["purchase"]["credits"] == 500
+    # Retour rejoué, puis webhook de la même session : rien de plus
+    assert (await client.get(f"{API}/checkout/cs_test_1")).json()["credits"] == 510
+    assert (await _send(client, "evt_x", "checkout.session.completed", _session())).status_code == 200
+    assert (await _user(sessions)).credits == 510
+    async with sessions() as s:
+        assert (await s.execute(select(func.count()).select_from(Purchase))).scalar_one() == 1
+
+
+async def test_confirm_subscription_activates_tier_and_monthly_credits(client, fake_stripe, logged_in, sessions):
+    await _customer(sessions)
+    _with_session(fake_stripe, _session(mode="subscription", subscription=_subscription(), invoice=_invoice(),
+                                        metadata={"user_id": "1", "tier_id": "2", "kind": "subscription"}))
+    body = (await client.get(f"{API}/checkout/cs_test_1")).json()
+    assert body["state"] == "done" and body["kind"] == "subscription"
+    assert body["subscription"]["tier_id"] == 2 and body["subscription"]["status"] == "active"
+    assert body["credits"] == 110 and body["purchase"]["description"] == "Or (mensuel)"
+    # La facture arrive ensuite par webhook : pas de double versement
+    assert (await _send(client, "evt_inv", "invoice.paid", _invoice())).status_code == 200
+    assert (await _user(sessions)).credits == 110
+
+
+async def test_confirm_states_open_pending_expired(client, fake_stripe, logged_in, sessions):
+    await _customer(sessions)
+    for session, state in ((_session(status="open", paid="unpaid"), "open"),
+                           (_session(paid="unpaid"), "pending"),
+                           (_session(status="expired", paid="unpaid"), "expired")):
+        _with_session(fake_stripe, session)
+        assert (await client.get(f"{API}/checkout/cs_test_1")).json()["state"] == state
+    assert (await _user(sessions)).credits == 10
+
+
+async def test_confirm_refuses_someone_elses_session(client, fake_stripe, logged_in, sessions):
+    _with_session(fake_stripe, _session(user_id="99", customer="cus_autre"))
+    assert (await client.get(f"{API}/checkout/cs_test_1")).status_code == 404
+    assert (await client.get(f"{API}/checkout/pas-une-session")).status_code == 404
+    assert (await _user(sessions)).credits == 10
+
+
+async def test_sync_recovers_missed_purchases(client, fake_stripe, logged_in, sessions):
+    await _customer(sessions)
+    billing_router._last_sync.clear()
+    fake_stripe.v1.subscriptions.list_async = _Recorder({"data": [_subscription(status="canceled", sub_id="sub_0"),
+                                                                  _subscription()]})
+    fake_stripe.v1.invoices = SimpleNamespace(list_async=_Recorder({"data": [_invoice()]}))
+    fake_stripe.v1.checkout.sessions.list_async = _Recorder({"data": [_session()]})
+    body = (await client.post(f"{API}/sync")).json()
+    assert body["recovered"] == 2 and body["credits"] == 10 + 500 + 100
+    assert body["subscription"]["tier_id"] == 2
+    assert (await client.post(f"{API}/sync")).status_code == 429             # trop tôt
+    billing_router._last_sync.clear()
+    assert (await client.post(f"{API}/sync")).json()["recovered"] == 0     # rien de plus
+
+
+async def test_receipt_url_for_own_purchase_only(client, fake_stripe, logged_in, sessions):
+    await _customer(sessions)
+    _with_session(fake_stripe, _session())
+    purchase_id = (await client.get(f"{API}/checkout/cs_test_1")).json()["purchase"]["id"]
+    _with_session(fake_stripe, _session(invoice={"hosted_invoice_url": "https://invoice.stripe.test/i"}))
+    r = await client.get(f"{API}/purchases/{purchase_id}/receipt")
+    assert r.status_code == 200 and r.json()["url"] == "https://invoice.stripe.test/i"
+    async with sessions() as s, s.begin():
+        s.add(User(id=2, firebase_uid="u2", email="autre@test.dev", display_name="Autre"))
+        s.add(Purchase(user_id=2, kind="credits", stripe_ref="cs_autre", amount=299, currency="CAD"))
+    async with sessions() as s:
+        other = (await s.execute(select(Purchase.id).where(Purchase.stripe_ref == "cs_autre"))).scalar_one()
+    assert (await client.get(f"{API}/purchases/{other}/receipt")).status_code == 404
+
+
+async def test_offers_put_prices_in_their_real_period(client, fake_stripe, sessions):
+    async with sessions() as s, s.begin():          # prix collés à l'envers
+        tier = await s.get(SubscriptionTier, 2)
+        tier.stripe_price_monthly, tier.stripe_price_yearly = "price_gold_y", "price_gold_m"
+    gold = (await client.get(f"{API}/offers")).json()["tiers"][0]
+    assert gold["month"]["amount"] == 499 and gold["year"]["amount"] == 4999
+
+
+async def test_admin_refuses_price_in_wrong_field(client, fake_stripe, as_admin):
+    r = await client.patch("/api/v2/admin/tiers/2", json={"stripe_price_monthly": "price_Annuel12345"})
+    assert r.status_code == 400 and "annuel" in r.json()["detail"]
+    r = await client.post("/api/v2/admin/packs", json={"slug": "petit", "name_fr": "Petit", "name_en": "Small",
+                                                       "credits": 100, "stripe_price_id": "price_NouveauMensuel1"})
+    assert r.status_code == 400 and "ponctuel" in r.json()["detail"]
+
+
+async def test_webhook_accepts_any_configured_secret(client, fake_stripe, monkeypatch):
+    settings = get_settings().model_copy(update={
+        "STRIPE_SECRET_KEY": "sk_test_x", "STRIPE_WEBHOOK_SECRET": f"whsec_cli, {SECRET}"})
+    monkeypatch.setattr(service, "get_settings", lambda: settings)
+    assert (await _send(client, "evt_ok", "customer.subscription.created", _subscription())).status_code == 200
+    monkeypatch.setattr(service, "get_settings", lambda: settings.model_copy(update={"STRIPE_WEBHOOK_SECRET": "whsec_autre"}))
+    assert (await _send(client, "evt_ko", "customer.subscription.created", _subscription())).status_code == 400
+
+
+async def test_admin_health_reports_problems(client, fake_stripe, as_admin):
+    fake_stripe.v1.webhook_endpoints = SimpleNamespace(list_async=_Recorder({"data": [
+        {"url": "https://ailleurs.test/webhook", "status": "enabled", "enabled_events": ["*"]}]}))
+    body = (await client.get(f"{API}/admin/health")).json()
+    levels = {c["key"]: c["level"] for c in body["checks"]}
+    assert body["mode"] == "test" and body["webhook_url"] == "http://test/api/v2/billing/webhook"
+    assert levels["endpoint"] == "error" and levels["events"] == "error" and levels["prices"] == "ok"
+    fake_stripe.v1.webhook_endpoints = SimpleNamespace(list_async=_Recorder({"data": [
+        {"url": "https://test/api/v2/billing/webhook/", "status": "enabled", "enabled_events": ["invoice.paid"]}]}))
+    detail = next(c for c in (await client.get(f"{API}/admin/health")).json()["checks"] if c["key"] == "endpoint")
+    assert detail["level"] == "error" and "checkout.session.completed" in detail["detail"]

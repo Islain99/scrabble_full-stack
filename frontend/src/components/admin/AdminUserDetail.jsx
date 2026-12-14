@@ -10,6 +10,7 @@ import { RetroButton, Spinner } from '../ui';
 import UserBadges from './UserBadges';
 import ActionLine from './ActionLine';
 import UserEconomyPanels from './UserEconomyPanels';
+import AdminBillingSync from './AdminBillingSync';
 import TierBadge from '../TierBadge';
 import { errorOf, formatDate, formatNumber, goAdmin, isMuted } from './adminUtils';
 
@@ -172,6 +173,7 @@ export default function AdminUserDetail({ userId }) {
 
       {/* Lot A3 : abonnement et crédits */}
       <UserEconomyPanels user={user} t={t} language={language} onUpdated={setUser} />
+      <AdminBillingSync userId={user.id} t={t} onDone={load} />
 
       <section className="adm-panel">
         <h3 className="adm-h3">{t('adm_section_actions')}</h3>

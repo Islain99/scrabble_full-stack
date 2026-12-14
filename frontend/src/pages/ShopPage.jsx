@@ -2,25 +2,32 @@
 // Boutique (#/shop) : abonnements (mensuel ou annuel) et packs de crédits, payés
 // avec Stripe Checkout ; mon abonnement et mes achats ; portail client Stripe.
 //
-// Les crédits et le niveau sont versés par le serveur à la confirmation de Stripe
-// (webhook), jamais au retour du navigateur : au retour, la page attend que le
-// portefeuille change. Dans l'app Android, aucun achat (règles de Google Play).
-import React, { useEffect, useState } from 'react';
+// Parcours (components/shop/CheckoutFlow.jsx) : récapitulatif → page Stripe →
+// confirmation. Au retour, le serveur relit le paiement chez Stripe et verse
+// crédits et niveau ; la page montre chaque étape. Dans l'app Android, aucun
+// achat (règles de Google Play).
+import React, { useCallback, useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { useEconomy } from '../context/EconomyContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getBillingMe, getOffers, openPortal, startCheckout } from '../api/billingService';
 import { Card, PageHeader, RetroButton, Spinner } from '../components/ui';
 import TierBadge from '../components/TierBadge';
+import { CheckoutCanceled, CheckoutDialog, CheckoutReturn } from '../components/shop/CheckoutFlow';
+import PurchaseList from '../components/shop/PurchaseList';
 import { TERMS_VERSION } from '../i18n/terms';
 
 const LOCALES = { fr: 'fr-CA', en: 'en-CA' };
 const NATIVE = Capacitor.isNativePlatform();
 const SITE_URL = import.meta.env.VITE_PUBLIC_SITE_URL || '';
 
-function checkoutResult() {
+// Retour de Stripe : ?checkout_session=cs_… (avant le #) et #/shop?checkout=success|canceled
+function checkoutReturn() {
   const query = window.location.hash.split('?')[1] ?? '';
-  return new URLSearchParams(query).get('checkout');          // success | canceled | null
+  const result = new URLSearchParams(query).get('checkout');
+  const session = new URLSearchParams(window.location.search).get('checkout_session');
+  if (!result && !session) return null;
+  return { result: result || 'success', session: session && session.startsWith('cs_') ? session : null };
 }
 
 export default function ShopPage() {
@@ -32,14 +39,17 @@ export default function ShopPage() {
   const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(null);                       // clé du bouton en cours
   const [error, setError] = useState(null);
-  const [result, setResult] = useState(checkoutResult);         // retour de Stripe
-  const [waiting, setWaiting] = useState(result === 'success');
+  const [dialogError, setDialogError] = useState(null);
+  const [selected, setSelected] = useState(null);               // achat en cours de récapitulatif
+  const [back] = useState(checkoutReturn);                      // retour de Stripe
+  const [showBack, setShowBack] = useState(!!back);
 
   const locale = LOCALES[language] ?? language;
   const money = (price) => new Intl.NumberFormat(locale, { style: 'currency', currency: price.currency }).format(price.amount / 100);
   const fmtDate = (iso) => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso));
   const n = (v) => new Intl.NumberFormat(locale).format(v ?? 0);
   const name = (x) => (language === 'en' ? x.name_en : x.name_fr);
+  const saving = (tier) => (tier.month && tier.year ? Math.round((1 - tier.year.amount / (tier.month.amount * 12)) * 100) : 0);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,41 +64,30 @@ export default function ShopPage() {
     return () => { cancelled = true; };
   }, [t]);
 
-  // Retour de Stripe : on enlève ?checkout de l'adresse, puis on attend la confirmation (≈ 20 s au plus)
+  // Retour de Stripe : on nettoie l'adresse (la confirmation s'affiche dans une fenêtre)
   useEffect(() => {
-    if (!result) return undefined;
-    window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#/shop`);
-    if (result !== 'success') return undefined;
-    let tries = 0;
-    const id = window.setInterval(async () => {
-      tries += 1;
-      try {
-        const [m] = await Promise.all([getBillingMe(), refreshWallet()]);
-        setMe(m);
-        const fresh = m.purchases[0] && Date.now() - new Date(m.purchases[0].created_at).getTime() < 10 * 60 * 1000;
-        if (fresh || tries >= 10) { window.clearInterval(id); setWaiting(false); }
-      } catch { /* on réessaie */ }
-    }, 2000);
-    return () => window.clearInterval(id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- une seule fois, au retour de Stripe
-  }, [result]);
+    if (back) window.history.replaceState(null, '', `${window.location.pathname}#/shop`);
+  }, [back]);
+
+  const reload = useCallback(() => getBillingMe().then(setMe).catch(() => {}), []);
+  const closeBack = () => { setShowBack(false); reload(); refreshWallet(); };
 
   const go = async (key, fn) => {
-    setBusy(key); setError(null);
+    setBusy(key); setError(null); setDialogError(null);
     try {
       window.location.assign(await fn());
     } catch (err) {
-      setError(err?.response?.data?.detail || t('shop_error_pay'));
+      const message = err?.response?.data?.detail || t('shop_error_pay');
+      if (selected) setDialogError(message); else setError(message);
       setBusy(null);
     }
   };
 
-  const buyTier = (tier) => go(`tier-${tier.id}`, () => startCheckout({
-    kind: 'subscription', tier_id: tier.id, interval, terms_version: TERMS_VERSION, language,
-  }));
-  const buyPack = (pack) => go(`pack-${pack.id}`, () => startCheckout({
-    kind: 'credits', pack_id: pack.id, terms_version: TERMS_VERSION, language,
-  }));
+  const pay = () => go('checkout', () => (selected.kind === 'subscription'
+    ? startCheckout({ kind: 'subscription', tier_id: selected.tier.id, interval: selected.interval,
+                      terms_version: TERMS_VERSION, language })
+    : startCheckout({ kind: 'credits', pack_id: selected.pack.id, terms_version: TERMS_VERSION, language })));
+  const choose = (item) => { setDialogError(null); setSelected(item); };
   const manage = () => go('portal', openPortal);
 
   if (error && !offers) return <div className="s-page"><div className="s-container"><p className="st-note" data-tone="error">{error}</p></div></div>;
@@ -108,14 +107,14 @@ export default function ShopPage() {
       <div className="s-container shop">
         <PageHeader title={t('shop_title')} subtitle={t('shop_subtitle')} />
 
-        {result === 'success' && (
-          <p className="st-note" data-tone="ok" role="status">
-            {waiting ? <><Spinner size={12} /> {t('shop_paid_waiting')}</> : t('shop_paid_done')}
-          </p>
+        {showBack && back.session && <CheckoutReturn sessionId={back.session} onClose={closeBack} onSettled={reload} />}
+        {showBack && !back.session && back.result === 'canceled' && <CheckoutCanceled onClose={closeBack} />}
+        {selected && (
+          <CheckoutDialog item={selected} termsAccepted={termsOk} onTerms={setAccepted}
+                          busy={busy === 'checkout'} error={dialogError}
+                          onConfirm={pay} onClose={() => setSelected(null)} />
         )}
-        {result === 'canceled' && (
-          <p className="st-note" role="status">{t('shop_canceled')} <button type="button" className="acc-link" onClick={() => setResult(null)}>✕</button></p>
-        )}
+
         {error && <p className="st-note" data-tone="error" role="alert">{error}</p>}
 
         {!offers.enabled && <Card><Card.Body><p className="acc-text">{t('shop_closed')}</p></Card.Body></Card>}
@@ -151,13 +150,6 @@ export default function ShopPage() {
           </Card.Body>
         </Card>
 
-        {canBuy && (offers.tiers.length > 0 || offers.packs.length > 0) && (
-          <label className="shop-terms">
-            <input type="checkbox" checked={termsOk} onChange={e => setAccepted(e.target.checked)} />
-            <span>{t('shop_terms_pre')} <a className="acc-link" href="#/terms" target="_blank" rel="noreferrer">{t('shop_terms_link')}</a>{t('shop_terms_post')}</span>
-          </label>
-        )}
-
         {/* Abonnements */}
         {offers.tiers.length > 0 && (
           <section className="shop-section" aria-labelledby="shop-subs">
@@ -178,8 +170,7 @@ export default function ShopPage() {
               {offers.tiers.map(tier => {
                 const price = tier[shownInterval];
                 const current = paying && sub.tier_id === tier.id;
-                const saving = tier.month && tier.year
-                  ? Math.round((1 - tier.year.amount / (tier.month.amount * 12)) * 100) : 0;
+                const pct = saving(tier);
                 return (
                   <article key={tier.id} className="shop-card" style={{ '--tier-color': tier.color }} data-current={current || undefined}>
                     <header className="shop-card-head">
@@ -191,15 +182,16 @@ export default function ShopPage() {
                     {price ? (
                       <p className="shop-price">
                         <strong>{money(price)}</strong> / {t(shownInterval === 'month' ? 'shop_per_month' : 'shop_per_year')}
-                        {shownInterval === 'year' && saving > 0 && <span className="shop-saving">{t('shop_saving', { pct: saving })}</span>}
+                        {shownInterval === 'year' && pct > 0 && <span className="shop-saving">{t('shop_saving', { pct })}</span>}
                       </p>
                     ) : <p className="cr-hint">{t('shop_not_this_period')}</p>}
                     {canBuy && price && !current && (
                       paying
                         ? <p className="cr-hint">{t('shop_change_in_portal')}</p>
                         : (
-                          <RetroButton variant="primary" disabled={!termsOk || busy !== null} onClick={() => buyTier(tier)}>
-                            {busy === `tier-${tier.id}` ? <Spinner size={12} /> : t('shop_subscribe')}
+                          <RetroButton variant="primary" disabled={busy !== null}
+                            onClick={() => choose({ kind: 'subscription', tier, interval: shownInterval, price, saving: pct })}>
+                            {t('shop_subscribe')}
                           </RetroButton>
                         )
                     )}
@@ -222,8 +214,9 @@ export default function ShopPage() {
                   <span className="acc-text">{name(pack)}</span>
                   <p className="shop-price"><strong>{money(pack.price)}</strong></p>
                   {canBuy && (
-                    <RetroButton variant="primary" disabled={!termsOk || busy !== null} onClick={() => buyPack(pack)}>
-                      {busy === `pack-${pack.id}` ? <Spinner size={12} /> : t('shop_buy')}
+                    <RetroButton variant="primary" disabled={busy !== null}
+                      onClick={() => choose({ kind: 'credits', pack, price: pack.price })}>
+                      {t('shop_buy')}
                     </RetroButton>
                   )}
                 </article>
@@ -233,22 +226,13 @@ export default function ShopPage() {
           </section>
         )}
 
-        {/* Mes achats */}
+        {/* Derniers achats */}
         {me.purchases.length > 0 && (
           <Card>
-            <Card.Header><span className="cr-h">{t('shop_history')}</span></Card.Header>
+            <Card.Header><span className="cr-h">{t('purch_recent')}</span></Card.Header>
             <Card.Body>
-              <ul className="cr-history">
-                {me.purchases.map(p => (
-                  <li key={p.id} className="cr-tx">
-                    <span>{p.description}{p.credits ? ` · +${n(p.credits)} 🪙` : ''}</span>
-                    <span className="cr-hint">
-                      {money({ amount: p.amount, currency: p.currency })} · {fmtDate(p.created_at)}
-                      {p.status === 'refunded' && ` · ${t('shop_refunded')}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <PurchaseList purchases={me.purchases.slice(0, 3)} compact />
+              <p className="shop-more"><a className="acc-link" href="#/purchases">{t('purch_see_all')}</a></p>
             </Card.Body>
           </Card>
         )}

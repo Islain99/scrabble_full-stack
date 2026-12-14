@@ -1,0 +1,254 @@
+/* src/styles/payments.css
+ *
+ * Parcours de paiement (récapitulatif, confirmation au retour de Stripe),
+ * « Mes achats » et le panneau admin « Santé des paiements ».
+ * Tout passe par les variables du thème : les 10 palettes, clair et sombre.
+ */
+
+/* ── Fenêtre modale ─────────────────────────────────────────────── */
+html.pay-lock, html.pay-lock body { overflow: hidden; }
+
+.pay-backdrop {
+  position: fixed; inset: 0; z-index: 10000;
+  display: flex; align-items: center; justify-content: center;
+  padding: 16px;
+  background: color-mix(in srgb, #000 50%, transparent);
+  animation: pay-fade 0.15s ease-out;
+}
+.pay-modal {
+  width: min(460px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 22px 22px 18px;
+  background: var(--bg-card);
+  border: 2px solid var(--border-primary);
+  border-radius: 3px;
+  box-shadow: 6px 6px 0 var(--shadow-card);
+  animation: pay-rise 0.2s ease-out;
+}
+.pay-modal--wide { width: min(500px, 100%); }
+@keyframes pay-fade { from { opacity: 0; } }
+@keyframes pay-rise { from { opacity: 0; transform: translateY(8px); } }
+
+.pay-title {
+  margin: 0;
+  font-family: 'Playfair Display', Georgia, serif; font-size: 1.45rem; font-weight: 900; line-height: 1.15;
+  color: var(--text-primary);
+}
+.pay-fine {
+  margin: 0;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.74rem; line-height: 1.45; color: var(--text-muted);
+}
+
+/* ── Fil des étapes : 1 Récapitulatif — 2 Paiement — 3 Confirmation ── */
+.pay-steps {
+  list-style: none; margin: 0 0 2px; padding: 0;
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  counter-reset: none;
+}
+.pay-step {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.7rem; color: var(--text-muted); text-align: center;
+}
+/* Trait entre deux étapes */
+.pay-step + .pay-step::before {
+  content: ''; position: absolute; top: 12px; right: calc(50% + 16px); width: calc(100% - 32px); height: 2px;
+  background: var(--border-muted);
+}
+.pay-step[data-state="done"] + .pay-step::before,
+.pay-step[data-state="done"] + .pay-step[data-state="current"]::before { background: var(--olive); }
+.pay-step-dot {
+  width: 26px; height: 26px; box-sizing: border-box; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: 'Playfair Display', Georgia, serif; font-size: 0.8rem; font-weight: 700;
+  border: 2px solid var(--border-muted); background: var(--bg-card); color: var(--text-muted);
+}
+.pay-step[data-state="current"] { color: var(--text-primary); font-weight: 700; }
+.pay-step[data-state="current"] .pay-step-dot { border-color: var(--gold); color: var(--text-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 25%, transparent); }
+.pay-step[data-state="done"] .pay-step-dot { border-color: var(--olive); background: var(--olive); color: var(--text-invert); }
+
+/* ── Ce qui est acheté ── */
+.pay-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  padding: 14px 16px;
+  border: 2px solid var(--tier-color, var(--gold));
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--tier-color, var(--gold)) 7%, var(--bg-card));
+}
+.pay-item-name { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.pay-item-kind { font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.78rem; color: var(--text-muted); }
+.pay-coins { font-family: 'Playfair Display', Georgia, serif; font-size: 1.35rem; font-weight: 900; color: var(--text-primary); }
+.pay-item-price { display: flex; flex-direction: column; align-items: flex-end; }
+.pay-item-price strong {
+  font-family: 'Playfair Display', Georgia, serif; font-size: 1.7rem; font-weight: 900; line-height: 1;
+  color: var(--text-primary); font-variant-numeric: lining-nums tabular-nums;
+}
+.pay-item-price span { font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.72rem; color: var(--text-muted); }
+
+.pay-gets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pay-gets li {
+  position: relative; padding-left: 22px;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.84rem; line-height: 1.4; color: var(--text-primary);
+}
+.pay-gets li::before { content: '✓'; position: absolute; left: 2px; top: 0; color: var(--olive); font-weight: 700; }
+
+.pay-terms {
+  display: flex; align-items: flex-start; gap: 9px; padding: 10px 12px;
+  border: 1.5px dashed var(--border-muted); border-radius: 3px;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.8rem; line-height: 1.4; color: var(--text-primary);
+}
+.pay-terms input { margin-top: 2px; accent-color: var(--olive); width: 16px; height: 16px; flex: none; }
+
+/* ── Boutons ── */
+.pay-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pay-btn {
+  flex: 1 1 auto;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 42px; padding: 9px 16px; box-sizing: border-box;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.9rem; font-weight: 700; text-decoration: none;
+  color: var(--text-primary); background: transparent;
+  border: 2px solid var(--border-primary); border-radius: 3px; cursor: pointer;
+  transition: background 0.12s, color 0.12s, transform 0.12s, box-shadow 0.12s;
+}
+.pay-btn:not(:disabled):hover { background: var(--bg-page-alt); }
+.pay-btn--primary {
+  flex: 2 1 auto;
+  color: var(--text-invert); background: var(--olive); border-color: var(--olive-dk);
+  box-shadow: 3px 3px 0 var(--olive-dk);
+}
+.pay-btn--primary:not(:disabled):hover { background: var(--olive-dk); transform: translate(-1px, -1px); box-shadow: 4px 4px 0 var(--olive-dk); }
+.pay-btn:disabled { cursor: default; opacity: 0.55; box-shadow: none; transform: none; }
+.pay-btn:focus-visible, .purch-receipt:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+/* ── Retour de Stripe : étapes de vérification ── */
+.pay-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pay-checks li {
+  display: flex; align-items: center; gap: 10px;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.88rem; color: var(--text-muted);
+}
+.pay-checks li[data-state="busy"] { color: var(--text-primary); }
+.pay-checks li[data-state="done"] { color: var(--text-primary); }
+.pay-check-icon {
+  width: 24px; height: 24px; flex: none; box-sizing: border-box; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--border-muted); font-size: 0.75rem; font-weight: 700;
+}
+.pay-checks li[data-state="done"] .pay-check-icon { background: var(--olive); border-color: var(--olive); color: var(--text-invert); animation: pay-pop 0.25s ease-out; }
+@keyframes pay-pop { from { transform: scale(0.6); } }
+
+/* Le moment fort : les crédits qui arrivent */
+.pay-done {
+  display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center;
+  padding: 16px 12px 14px;
+  border-top: 1px solid var(--border-muted);
+}
+.pay-gain { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.pay-gain-num {
+  font-family: 'Playfair Display', Georgia, serif; font-size: 3.4rem; font-weight: 900; line-height: 1;
+  color: var(--gold-dk); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.02em;
+}
+.pay-gain-label { font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.85rem; color: var(--text-muted); }
+.pay-done-line {
+  margin: 0; display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.9rem; color: var(--text-primary);
+}
+
+/* ── Mes achats ─────────────────────────────────────────────────── */
+.purch { display: flex; flex-direction: column; gap: 20px; }
+.purch-list { list-style: none; margin: 0; padding: 0; }
+.purch-row {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  padding: 12px 2px;
+}
+.purch-row + .purch-row { border-top: 1px solid var(--border-muted); }
+.purch-icon {
+  width: 34px; height: 34px; border-radius: 3px;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: var(--bg-page-alt); border: 1.5px solid var(--border-muted); font-size: 0.95rem; color: var(--gold-dk);
+}
+.purch-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.purch-desc {
+  font-family: 'Playfair Display', Georgia, serif; font-size: 1rem; font-weight: 700; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.purch-meta { font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.74rem; color: var(--text-muted); }
+.purch-error { font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.72rem; color: var(--brick); }
+.purch-side { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.purch-amount {
+  font-family: 'Playfair Display', Georgia, serif; font-size: 1.05rem; font-weight: 900; color: var(--text-primary);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.purch-row[data-status="refunded"] .purch-amount { text-decoration: line-through; color: var(--text-muted); }
+.purch-status {
+  padding: 2px 7px; border-radius: 2px;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.68rem;
+  color: var(--olive-dk); background: color-mix(in srgb, var(--olive) 14%, transparent);
+}
+.purch-status[data-status="refunded"] { color: var(--brick); background: color-mix(in srgb, var(--brick) 12%, transparent); }
+.purch-receipt {
+  min-width: 64px; padding: 4px 9px; cursor: pointer;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.74rem; color: var(--text-primary);
+  background: transparent; border: 1.5px solid var(--border-primary); border-radius: 3px;
+}
+.purch-receipt:not(:disabled):hover { background: var(--text-primary); color: var(--bg-page); }
+.purch-list--compact .purch-row { padding: 8px 2px; }
+.purch-list--compact .purch-icon { width: 28px; height: 28px; font-size: 0.8rem; }
+.purch-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.purch-sync { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.purch-sync .cr-hint { margin: 0; }
+.shop-more { margin: 8px 0 0; text-align: right; }
+
+@media (max-width: 560px) {
+  .purch-row { grid-template-columns: auto minmax(0, 1fr); }
+  .purch-side { grid-column: 2; justify-content: flex-start; }
+  .pay-modal { padding: 18px 16px 14px; }
+  .pay-item-price { align-items: flex-start; }
+}
+
+/* ── Admin : santé des paiements ───────────────────────────────── */
+.adm-pay-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.adm-pay-head .adm-h2 { margin-right: auto; }
+.adm-pay-mode {
+  padding: 3px 9px; border-radius: 2px;
+  font-family: 'DM Mono', monospace; font-size: 0.68rem;
+  border: 1.5px solid var(--tobacco); color: var(--tobacco);
+}
+.adm-pay-mode[data-mode="live"] { border-color: var(--olive); color: var(--olive-dk); background: color-mix(in srgb, var(--olive) 12%, transparent); }
+.adm-pay-intro { margin: 8px 0 14px; font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.84rem; }
+.adm-pay-summary {
+  margin: 0 0 10px; font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 1.05rem; color: var(--brick);
+}
+.adm-pay-summary[data-ok] { color: var(--olive-dk); }
+.adm-pay-checks { list-style: none; margin: 0; padding: 0; border: 1.5px solid var(--border-muted); border-radius: 3px; }
+.adm-pay-check { display: flex; gap: 12px; padding: 11px 14px; box-shadow: inset 4px 0 0 var(--olive); }
+.adm-pay-check + .adm-pay-check { border-top: 1px solid var(--border-muted); }
+.adm-pay-check[data-level="warn"] { box-shadow: inset 4px 0 0 var(--tobacco); }
+.adm-pay-check[data-level="error"] { box-shadow: inset 4px 0 0 var(--brick); background: color-mix(in srgb, var(--brick) 6%, transparent); }
+.adm-pay-icon {
+  width: 22px; height: 22px; flex: none; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 0.72rem; font-weight: 700; color: var(--text-invert); background: var(--olive);
+}
+.adm-pay-check[data-level="warn"] .adm-pay-icon { background: var(--tobacco); }
+.adm-pay-check[data-level="error"] .adm-pay-icon { background: var(--brick); }
+.adm-pay-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.adm-pay-title { font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.88rem; font-weight: 700; color: var(--text-primary); }
+.adm-pay-detail {
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.78rem; line-height: 1.45; color: var(--text-secondary);
+  white-space: pre-line; overflow-wrap: anywhere;
+}
+.adm-pay-url { margin-top: 16px; display: flex; flex-direction: column; gap: 6px; }
+.adm-pay-url-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.adm-pay-url code {
+  flex: 1; min-width: 0; padding: 8px 10px; overflow-wrap: anywhere;
+  font-family: 'DM Mono', monospace; font-size: 0.78rem; color: var(--text-primary);
+  background: var(--bg-page-alt); border: 1px solid var(--border-muted); border-radius: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pay-backdrop, .pay-modal, .pay-checks li[data-state="done"] .pay-check-icon { animation: none; }
+  .pay-btn--primary:not(:disabled):hover { transform: none; }
+}
