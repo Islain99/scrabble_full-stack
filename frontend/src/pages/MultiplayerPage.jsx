@@ -31,8 +31,8 @@ import { useGameChatUnread } from '../hooks/useGameChatUnread';
 
 import Board      from '../components/Board';
 import TileRack   from '../components/TileRack';
-import DesktopGameLayout, { Legend } from '../components/DesktopGameLayout';
-import ScorePanel from '../components/ScorePanel';
+import DesktopGameLayout from '../components/DesktopGameLayout';
+import { GameStatus, ScoreSheet, WordPreview, PanelLegend } from '../components/GamePanel';
 import { Toast }  from '../components/Toast';
 import JokerPicker from '../components/JokerPicker';
 import MoveHistory, { HistoryButton } from '../components/MoveHistory';
@@ -470,6 +470,8 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
             <ScoreStrip
               players={gameState.players}
               activeIndex={gameState.current_player_index}
+              selfIndex={mp.myPlayerIndex}
+              selfLabel={t('gs_you_cap')}
               bagCount={(gameState.remaining_tiles ?? []).length}
               bagLabel={`${t('mg_bag')} · ${languageTag(gameState.language)}`}
               extra={
@@ -581,11 +583,12 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
   const rackTiles  = showSwapPanel ? myRack : availableRackTiles;
   const selIndex   = selectedRackTile ? availableRackTiles.indexOf(selectedRackTile.tile) : -1;
   const busy       = isLoading || !isMyTurn;
-  const hint = !isMyTurn
+  const message = !isMyTurn
     ? t('mg_waiting', { name: currentPlayer.name })
     : showSwapPanel
-      ? tp('game_swap_count', selectedTilesToSwap.length)
+      ? (selectedTilesToSwap.length ? tp('game_swap_count', selectedTilesToSwap.length) : t('game_swap_hint'))
       : t('game_drag_hint');
+  const myId = gameState.players[mp.myPlayerIndex]?.id ?? null;
 
   return (
     <DesktopGameLayout>
@@ -593,36 +596,6 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
       {resignModal}
       {historyModal}
       <GameChat roomId={roomId} open={chatOpen} onClose={closeChat} />
-
-      <header className="game-header mp-header" style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px',
-        padding: '0 24px', height: '58px',
-        borderBottom: '3px solid var(--border-primary)', background: 'var(--bg-card)',
-      }}>
-        <span style={{
-          fontFamily: "'DM Mono', monospace", fontSize: '0.78rem', letterSpacing: '0.08em',
-          color: isMyTurn ? 'var(--olive)' : 'var(--text-muted)', fontWeight: isMyTurn ? 600 : 400,
-        }}>
-          {isMyTurn ? `● ${t('mp_your_turn')}` : `⏳ ${t('mg_waiting', { name: currentPlayer.name })}`}
-        </span>
-        {turnTimer && <div className="mp-timer">{turnTimer}</div>}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <button type="button" className="pause-btn history-btn gc-btn" onClick={() => setChatOpen(true)}
-            aria-label={chatUnread ? t('msg_unread', { count: chatUnread }) : t('msg_game_chat')} title={t('msg_game_chat')}>
-            <span aria-hidden="true">💬</span>
-            {chatUnread > 0 && <span className="nt-badge">{chatUnread}</span>}
-          </button>
-          <HistoryButton onClick={() => setShowHistory(true)} />
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-invert)', borderRadius: '2px', padding: '4px 12px', border: '1.5px solid var(--border-gold)' }}>
-            <span style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.62rem', color: 'var(--text-invert-muted)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-              {t('mg_bag')} · {languageTag(gameState.language)}
-            </span>
-            <span style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.1rem', fontWeight: 700, color: 'var(--gold)', lineHeight: 1 }}>
-              {(gameState.remaining_tiles ?? []).length}
-            </span>
-          </div>
-        </div>
-      </header>
 
       <div className="dg-main">
         <div className="dg-play">
@@ -639,108 +612,93 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
               highlight={lastMove}
             />
           </div>
-          <div className="dg-below">
-            <div className="dg-rack">
-              <TileRack
-                tiles={rackTiles}
-                playerId={mp.myPlayerIndex}
-                selectByIndex
-                onTileClick={showSwapPanel ? toggleTileForSwap : undefined}
-                selectedTiles={selectedTilesToSwap}
-                selectedIndex={selIndex >= 0 ? selIndex : null}
-                onSelectTile={isMyTurn ? (i => setSelectedRackTile(prev => (
-                  prev?.tile === availableRackTiles[i] ? null : { tile: availableRackTiles[i], index: i }
-                ))) : undefined}
-              />
-            </div>
+          <div className="dg-rack">
+            <TileRack
+              tiles={rackTiles}
+              playerId={mp.myPlayerIndex}
+              selectByIndex
+              onTileClick={showSwapPanel ? toggleTileForSwap : undefined}
+              selectedTiles={selectedTilesToSwap}
+              selectedIndex={selIndex >= 0 ? selIndex : null}
+              onSelectTile={isMyTurn ? (i => setSelectedRackTile(prev => (
+                prev?.tile === availableRackTiles[i] ? null : { tile: availableRackTiles[i], index: i }
+              ))) : undefined}
+            />
           </div>
-        </div>
-
-        <div className="dg-info">
-          <div className="dg-hint">{hint}</div>
-          <div className="dg-legend"><Legend t={t} /></div>
         </div>
 
         <aside className="game-sidebar dg-side">
+          <GameStatus
+            mine={isMyTurn}
+            playerName={currentPlayer.name}
+            bag={(gameState.remaining_tiles ?? []).length}
+            language={languageTag(gameState.language)}
+            timer={turnTimer || null}
+            tools={<>
+              <button type="button" className="pause-btn history-btn gc-btn" onClick={() => setChatOpen(true)}
+                aria-label={chatUnread ? t('msg_unread', { count: chatUnread }) : t('msg_game_chat')} title={t('msg_game_chat')}>
+                <span aria-hidden="true">💬</span>
+                {chatUnread > 0 && <span className="nt-badge">{chatUnread}</span>}
+              </button>
+              <HistoryButton onClick={() => setShowHistory(true)} />
+            </>}
+          />
+
           {claimBanner(true)}
 
-          <div className="dg-scores">
-            <ScorePanel
-              compact
-              players={gameState.players}
-              currentPlayerId={currentPlayer.id}
-              remainingTiles={(gameState.remaining_tiles ?? []).length}
+          <ScoreSheet players={gameState.players} currentPlayerId={currentPlayer.id} selfId={myId} />
+
+          <section className="ga" aria-label={t('ga_actions')}>
+            <WordPreview
+              count={isMyTurn && !showSwapPanel ? placed : 0}
+              score={showPreview ? previewScore : null}
+              message={message}
             />
-          </div>
 
-          <div className="dg-preview">
-            {isMyTurn && placed > 0 && showPreview && (
-              <div className="dg-preview-card">
-                <div className="dg-preview-text">
-                  <span className="dg-preview-label">{t('game_score_preview')}</span>
-                  <span className="dg-preview-count">{tp('game_tile', placed)}</span>
-                </div>
-                <span className="dg-preview-score">+{previewScore}</span>
+            {showSwapPanel ? (
+              <div className="ga-stack">
+                <button type="button" className="ga-play ga-play--swap"
+                  disabled={selectedTilesToSwap.length === 0 || busy}
+                  onClick={() => { handleSwapTiles(); setShowSwapPanel(false); }}>
+                  ⇄ {selectedTilesToSwap.length
+                    ? tp('ga_exchange_confirm', selectedTilesToSwap.length)
+                    : t('ga_exchange')}
+                </button>
+                <button type="button" className="ga-btn" onClick={() => setShowSwapPanel(false)}>
+                  {t('game_swap_cancel')}
+                </button>
               </div>
+            ) : (
+              <>
+                <button type="button" className="ga-play" disabled={placed === 0 || busy} onClick={handleValidate}>
+                  {isLoading ? '…' : `✓ ${t('ga_play')}`}
+                </button>
+                <div className="ga-row">
+                  <button type="button" className="ga-btn" disabled={placed > 0 || busy} onClick={handlePassTurn}>
+                    <span className="ga-ico" aria-hidden="true">→</span>{t('btn_pass')}
+                  </button>
+                  <button type="button" className="ga-btn" disabled={isLoading} onClick={shuffle}>
+                    <span className="ga-ico" aria-hidden="true">⇅</span>{t('ga_shuffle')}
+                  </button>
+                  {allowSwap && (
+                    <button type="button" className="ga-btn" disabled={busy || placed > 0}
+                      onClick={() => { setShowSwapPanel(true); setSelectedRackTile(null); }}>
+                      <span className="ga-ico" aria-hidden="true">⇄</span>{t('ga_exchange')}
+                    </button>
+                  )}
+                </div>
+                <button type="button" className="ga-hint" disabled={placed === 0 || isLoading} onClick={handleClearPlacements}>
+                  <span aria-hidden="true">↺</span> {t('mg_recall')}
+                </button>
+              </>
             )}
-          </div>
+          </section>
 
-          <div className="dg-actions">
-            <RetroButton
-              variant="primary"
-              fullWidth
-              style={{ gridColumn: '1 / -1' }}
-              disabled={placed === 0 || busy || showSwapPanel}
-              onClick={handleValidate}
-            >
-              {isLoading ? '…' : `✓ ${t('btn_validate')} (${placed})`}
-            </RetroButton>
-
-            <RetroButton variant="default" fullWidth disabled={placed > 0 || busy || showSwapPanel} onClick={handlePassTurn}>
-              → {t('btn_pass')}
-            </RetroButton>
-
-            <RetroButton variant="default" fullWidth disabled={placed === 0 || isLoading} onClick={handleClearPlacements}>
-              ↺ {t('mg_recall')}
-            </RetroButton>
-
-            <RetroButton variant="default" fullWidth style={{ gridColumn: '1 / -1' }} disabled={isLoading || showSwapPanel} onClick={shuffle}>
-              ⇅ {t('game_shuffle')}
-            </RetroButton>
-
-            {allowSwap && <div className={showSwapPanel ? 'dg-swap dg-swap--open' : 'dg-swap'}>
-              {showSwapPanel ? (
-                <>
-                  <div className="dg-swap-hint">{t('game_swap_hint')}</div>
-                  <RetroButton
-                    variant="danger"
-                    fullWidth
-                    disabled={selectedTilesToSwap.length === 0 || busy}
-                    onClick={() => { handleSwapTiles(); setShowSwapPanel(false); }}
-                  >
-                    {t('btn_exchange')} ({selectedTilesToSwap.length})
-                  </RetroButton>
-                  <RetroButton variant="default" fullWidth onClick={() => setShowSwapPanel(false)}>
-                    {t('game_swap_cancel')}
-                  </RetroButton>
-                </>
-              ) : (
-                <RetroButton
-                  variant="tobacco"
-                  fullWidth
-                  disabled={busy || placed > 0}
-                  onClick={() => { setShowSwapPanel(true); setSelectedRackTile(null); }}
-                >
-                  ⇄ {t('game_swap_mode')}
-                </RetroButton>
-              )}
-            </div>}
-
-            <div className="dg-resign">
-              <RetroButton variant="danger" fullWidth disabled={isLoading} onClick={() => setConfirmResign(true)}>
-                ✕ {t('mp_resign')}
-              </RetroButton>
-            </div>
+          <div className="dg-foot">
+            <PanelLegend />
+            <button type="button" className="ga-resign" disabled={isLoading} onClick={() => setConfirmResign(true)}>
+              {t('mp_resign')}
+            </button>
           </div>
         </aside>
       </div>

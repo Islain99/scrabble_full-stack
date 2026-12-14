@@ -9,15 +9,15 @@ import { NotificationBell } from './Notifications';
 import { useEconomy } from '../context/EconomyContext';
 import { useNotifications } from '../context/NotificationsContext';
 import PalettePicker from './settings/PalettePicker';
+import TierBadge from './TierBadge';
 
 // Icônes thème (inchangées)
 const ThemeIcons = { light: '☀️', dark: '🌙', system: '⚙️' };
 
 export default function Navbar() {
   const { user, isAuthenticated, logout, loading } = useAuth();
-  const { preference, setTheme, THEMES, resolvedTheme, PALETTES } = useTheme();
+  const { preference, setTheme, THEMES, PALETTES } = useTheme();
   const { t, language, setLanguage, availableLanguages } = useLanguage();
-  const [showThemeMenu, setShowThemeMenu] = useState(false);
   const { unreadMessages } = useNotifications();   // lot 6 : non-lus de la messagerie
   const { credits } = useEconomy();                 // lot A3 : solde de crédits
   const isMobile = useIsMobile();
@@ -38,7 +38,11 @@ export default function Navbar() {
     { label: t('nav_friends'),   hash: '#/friends', authOnly: true },
     { label: t('nav_messages'),  hash: '#/messages', authOnly: true, badge: unreadMessages },
     { label: t('nav_leaderboard'), hash: '#/leaderboard' },
+  ];
+  // Compte (menu de l'avatar sur ordinateur, volet sur téléphone)
+  const ACCOUNT_LINKS = [
     { label: t('nav_profile'),   hash: '#/profile', authOnly: true },
+    { label: t('nav_shop'),      hash: '#/shop', authOnly: true },
     { label: t('nav_settings'),  hash: '#/settings'  },
     // Dashboard administrateur : visible des seuls administrateurs
     ...(user?.is_admin ? [{ label: t('nav_admin'), hash: '#/admin', authOnly: true }] : []),
@@ -65,7 +69,7 @@ export default function Navbar() {
     return (
       <MobileNavbar
         links={[
-          ...NAV_LINKS.filter(l => !l.authOnly || isAuthenticated),
+          ...[...NAV_LINKS, ...ACCOUNT_LINKS].filter(l => !l.authOnly || isAuthenticated),
           ...(isAuthenticated ? [{ label: `${t('nav_credits')} · 🪙 ${credits ?? '…'}`, hash: '#/credits' }] : []),
         ]}
         currentHash={currentHash}
@@ -87,288 +91,161 @@ export default function Navbar() {
   }
 
   return (
-    <nav className="app-navbar" style={{
-      display:         'flex',
-      alignItems:      'center',
-      justifyContent:  'space-between',
-      padding:         '0 28px',
-      height:          '60px',
-      borderBottom:    `3px solid var(--border-primary)`,
-      background:      'var(--bg-card)',
-      position:        'sticky',
-      top:             0,
-      zIndex:          100,
-      gap:             '16px',
-      transition:      'background 0.25s, border-color 0.25s',
-    }}>
-
-      {/* ── Logo ───────────────────────────────────────────── */}
-      <a href="#/" style={{ display: 'flex', alignItems: 'baseline', gap: '10px', textDecoration: 'none', flexShrink: 0 }}>
-        <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: '1.7rem', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.04em' }}>
-          SCRABBLE
-        </span>
-        <span style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.65rem', color: 'var(--text-muted)', letterSpacing: '0.15em' }}>
-          1972
-        </span>
+    <nav className="app-navbar" aria-label={t('nav_main')}>
+      <a href="#/" className="app-nav-brand" aria-label="Scrabble — 1972">
+        <span className="app-nav-wordmark">SCRABBLE</span>
+        <span className="app-nav-year" aria-hidden="true">1972</span>
       </a>
 
-      {/* ── Nav links ──────────────────────────────────────── */}
-      <div className="app-nav-links" style={{ display: 'flex', gap: '4px', flex: 1, justifyContent: 'center' }}>
+      <div className="app-nav-links">
         {NAV_LINKS.filter(l => !l.authOnly || isAuthenticated).map(link => (
-          <a
-            key={link.hash}
-            href={link.hash}
-            style={{
-              fontFamily:     "'DM Mono', monospace",
-              fontSize:       '0.78rem',
-              fontWeight:     500,
-              letterSpacing:  '0.08em',
-              textTransform:  'uppercase',
-              color:          currentHash === link.hash ? 'var(--text-primary)' : 'var(--text-muted)',
-              textDecoration: 'none',
-              padding:        '7px 14px',
-              borderRadius:   '2px',
-              background:     currentHash === link.hash ? 'var(--bg-page-alt)' : 'transparent',
-              transition:     'background 0.1s, color 0.1s',
-            }}
-          >
+          <a key={link.hash} href={link.hash} className="app-nav-link"
+             aria-current={currentHash === link.hash ? 'page' : undefined}>
             {link.label}
             {link.badge > 0 && <span className="nav-badge" aria-label={t('msg_unread', { count: link.badge })}>{link.badge > 99 ? '99+' : link.badge}</span>}
           </a>
         ))}
       </div>
 
-      {/* ── Right zone ─────────────────────────────────────── */}
-      <div className="app-nav-actions" style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
-        {isAuthenticated && <NotificationBell />}
-
-        {/* ── Crédits (lot A3) ───────────────────────────── */}
-        {isAuthenticated && credits !== null && (
-          <a href="#/credits" className="nav-credits" aria-current={currentHash === '#/credits' ? 'page' : undefined}
-             title={t('nav_credits')} aria-label={t('nav_credits_aria', { count: credits })}>
-            <span aria-hidden="true">🪙</span> {credits}
-          </a>
-        )}
-
-        {/* ── Sélecteur de langue ────────────────────────── */}
-        {canPickLanguage && <div className="app-nav-lang" style={{ display: 'flex', gap: '4px' }}>
-          {LANGUAGES.map(l => (
-            <button
-              key={l.value}
-              onClick={() => setLanguage(l.value)}
-              title={l.value === 'fr' ? 'Français' : 'English'}
-              style={{
-                fontSize:        '1rem',
-                lineHeight:      1,
-                padding:         '4px 6px',
-                borderRadius:    '2px',
-                border:          `1.5px solid ${language === l.value ? 'var(--border-primary)' : 'var(--border-muted)'}`,
-                background:      language === l.value ? 'var(--bg-page-alt)' : 'transparent',
-                cursor:          'pointer',
-                opacity:         language === l.value ? 1 : 0.5,
-                transition:      'opacity 0.15s, border-color 0.15s',
-              }}
-            >
-              {l.emoji}
-            </button>
-          ))}
-        </div>}
-
-        {/* ── Theme toggle ───────────────────────────────── */}
-        {(canPickTheme || canPickPalette) && <div className="app-nav-theme" style={{ position: 'relative' }}>
-          <button
-            onClick={() => setShowThemeMenu(v => !v)}
-            title={`${t('section_appearance')} : ${ThemeLabels[preference]}`}
-            style={{
-              display:      'flex',
-              alignItems:   'center',
-              gap:          '6px',
-              background:   'var(--bg-page-alt)',
-              border:       `1.5px solid var(--border-muted)`,
-              borderRadius: '2px',
-              padding:      '5px 10px',
-              cursor:       'pointer',
-              fontFamily:   "'DM Mono', monospace",
-              fontSize:     '0.68rem',
-              color:        'var(--text-muted)',
-              letterSpacing:'0.06em',
-              transition:   'background 0.15s, border-color 0.15s',
-            }}
-          >
-            <span style={{ fontSize: '0.9rem', lineHeight: 1 }}>{ThemeIcons[preference]}</span>
-            <span className="app-nav-theme-label">{ThemeLabels[preference]}</span>
-          </button>
-
-          {/* Dropdown thème */}
-          {showThemeMenu && (
-            <>
-              <div
-                style={{ position: 'fixed', inset: 0, zIndex: 98 }}
-                onClick={() => setShowThemeMenu(false)}
-              />
-              <div style={{
-                position:     'absolute',
-                top:          'calc(100% + 8px)',
-                right:        0,
-                background:   'var(--bg-card)',
-                border:       `2px solid var(--border-primary)`,
-                borderRadius: '2px',
-                boxShadow:    `4px 4px 0 var(--shadow-card)`,
-                zIndex:       99,
-                minWidth:     '220px',
-                overflow:     'hidden',
-              }}>
-                {/* Header dropdown */}
-                <div style={{
-                  background:    'var(--bg-invert)',
-                  color:         'var(--text-invert)',
-                  padding:       '8px 14px',
-                  fontFamily:    "'DM Mono', monospace",
-                  fontSize:      '0.62rem',
-                  letterSpacing: '0.15em',
-                  textTransform: 'uppercase',
-                }}>
-                  {t('nav_appearance')}
-                </div>
-
-                {(canPickTheme ? THEMES : []).map(theme => (
-                  <button
-                    key={theme}
-                    onClick={() => { setTheme(theme); setShowThemeMenu(false); }}
-                    style={{
-                      display:    'flex',
-                      alignItems: 'center',
-                      gap:        '10px',
-                      width:      '100%',
-                      padding:    '10px 14px',
-                      background: preference === theme ? 'var(--bg-page-alt)' : 'transparent',
-                      border:     'none',
-                      borderTop:  `1px solid var(--border-muted)`,
-                      color:      preference === theme ? 'var(--text-primary)' : 'var(--text-muted)',
-                      fontFamily: "'DM Mono', monospace",
-                      fontSize:   '0.72rem',
-                      letterSpacing: '0.08em',
-                      cursor:     'pointer',
-                      textAlign:  'left',
-                      transition: 'background 0.1s',
-                    }}
-                  >
-                    <span style={{ fontSize: '1rem', lineHeight: 1, width: '20px' }}>{ThemeIcons[theme]}</span>
-                    <div>
-                      <div style={{ fontWeight: preference === theme ? 600 : 400 }}>
-                        {ThemeLabels[theme]}
-                      </div>
-                      {theme === 'system' && (
-                        <div style={{ fontSize: '0.58rem', color: 'var(--text-muted)', marginTop: '1px' }}>
-                          {t('nav_system')} : {resolvedTheme === 'dark' ? t('theme_dark').toLowerCase() : t('theme_light').toLowerCase()}
-                        </div>
-                      )}
-                    </div>
-                    {preference === theme && (
-                      <span style={{ marginLeft: 'auto', color: 'var(--gold)', fontSize: '0.8rem' }}>✓</span>
-                    )}
-                  </button>
-                ))}
-
-                {/* Palette de couleurs */}
-                {canPickPalette && <div style={{ borderTop: '1px solid var(--border-muted)', padding: '10px 14px 12px' }}>
-                  <div style={{
-                    fontFamily: "'DM Mono', monospace", fontSize: '0.58rem', letterSpacing: '0.12em',
-                    textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '8px',
-                  }}>
-                    {t('nav_palette')}
-                  </div>
-                  <PalettePicker variant="compact" />
-                </div>}
-              </div>
-            </>
-          )}
-        </div>}
-
-        {/* ── Auth zone ──────────────────────────────────── */}
+      <div className="app-nav-actions">
         {isAuthenticated ? (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Avatar */}
-            <div style={{
-              width: '36px', height: '36px', borderRadius: '50%',
-              border: `2px solid var(--gold)`, overflow: 'hidden',
-              background: 'var(--bg-page-alt)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0,
-            }}>
-              {user?.avatar_url ? (
-                <img src={user.avatar_url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-              ) : (
-                <span style={{ fontFamily: "'Playfair Display', serif", fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  {user?.display_name?.[0]?.toUpperCase() ?? '?'}
-                </span>
-              )}
-            </div>
-
-            <span className="app-nav-username" style={{
-              fontFamily: "'Playfair Display', serif", fontSize: '1rem', fontWeight: 700,
-              color: 'var(--text-primary)', maxWidth: '140px',
-              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            }}>
-              {user?.display_name}
-            </span>
-
-            <button
-              onClick={handleLogout}
-              style={{
-                fontFamily:    "'DM Mono', monospace",
-                fontSize:      '0.72rem',
-                fontWeight:    500,
-                letterSpacing: '0.08em',
-                textTransform: 'uppercase',
-                color:         'var(--brick)',
-                background:    'transparent',
-                border:        `1.5px solid var(--brick)`,
-                borderRadius:  '2px',
-                padding:       '6px 12px',
-                cursor:        'pointer',
-                transition:    'background 0.12s, color 0.12s',
-              }}
-              onMouseEnter={e => { e.currentTarget.style.background = 'var(--brick)'; e.currentTarget.style.color = 'var(--bg-page)'; }}
-              onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--brick)'; }}
-            >
-              {t('nav_logout')}
-            </button>
-          </div>
+          <>
+            {credits !== null && (
+              <a href="#/credits" className="nav-credits" aria-current={currentHash === '#/credits' ? 'page' : undefined}
+                 title={t('nav_credits')} aria-label={t('nav_credits_aria', { count: credits })}>
+                <span aria-hidden="true">🪙</span> {credits}
+              </a>
+            )}
+            <NotificationBell />
+            <AccountMenu
+              user={user}
+              currentHash={currentHash}
+              languages={canPickLanguage ? LANGUAGES : []}
+              language={language}
+              setLanguage={setLanguage}
+              themes={canPickTheme ? THEMES : []}
+              canPickPalette={canPickPalette}
+              themeIcons={ThemeIcons}
+              themeLabels={ThemeLabels}
+              preference={preference}
+              setTheme={setTheme}
+              onLogout={handleLogout}
+              t={t}
+            />
+          </>
         ) : (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <a href="#/login" style={{
-              fontFamily:     "'DM Mono', monospace",
-              fontSize:       '0.75rem',
-              fontWeight:     500,
-              letterSpacing:  '0.08em',
-              textTransform:  'uppercase',
-              color:          'var(--text-muted)',
-              textDecoration: 'none',
-              padding:        '6px 12px',
-            }}>
-              {t('nav_login')}
-            </a>
-            <a href="#/register" style={{
-              fontFamily:     "'DM Mono', monospace",
-              fontSize:       '0.75rem',
-              fontWeight:     500,
-              letterSpacing:  '0.08em',
-              textTransform:  'uppercase',
-              color:          'var(--text-invert)',
-              background:     'var(--olive)',
-              border:         `2px solid var(--olive-dk)`,
-              borderRadius:   '2px',
-              padding:        '6px 14px',
-              textDecoration: 'none',
-              boxShadow:      `2px 2px 0 var(--olive-dk)`,
-            }}>
-              {t('nav_register')}
-            </a>
-          </div>
+          <>
+            <a href="#/login" className="app-nav-link">{t('nav_login')}</a>
+            <a href="#/register" className="app-nav-cta">{t('nav_register')}</a>
+          </>
         )}
       </div>
     </nav>
+  );
+}
+
+// ── Menu du compte (ordinateur et tablette) ──────────────────────
+// Tout ce qui concerne le joueur, et non la partie : profil, boutique,
+// paramètres, apparence, langue, administration, déconnexion.
+
+function AccountMenu({
+  user, currentHash, languages, language, setLanguage, themes, canPickPalette,
+  themeIcons, themeLabels, preference, setTheme, onLogout, t,
+}) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = React.useRef(null);
+  const menuRef = React.useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') { setOpen(false); buttonRef.current?.focus(); } };
+    const onClick = (e) => {
+      if (!menuRef.current?.contains(e.target) && !buttonRef.current?.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onClick);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('mousedown', onClick); };
+  }, [open]);
+
+  // Changer de page ferme le menu
+  useEffect(() => {
+    const close = () => setOpen(false);
+    window.addEventListener('hashchange', close);
+    return () => window.removeEventListener('hashchange', close);
+  }, []);
+
+  const links = [
+    { hash: '#/profile', label: t('nav_profile') },
+    { hash: '#/shop', label: t('nav_shop') },
+    { hash: '#/settings', label: t('nav_settings') },
+    ...(user?.is_admin ? [{ hash: '#/admin', label: t('nav_admin') }] : []),
+  ];
+  const initial = user?.display_name?.[0]?.toUpperCase() ?? '?';
+
+  return (
+    <div className="acct">
+      <button ref={buttonRef} type="button" className="acct-btn" aria-haspopup="true" aria-expanded={open}
+              aria-label={t('nav_account', { name: user?.display_name ?? '' })} onClick={() => setOpen(v => !v)}>
+        <span className="acct-avatar" aria-hidden="true">
+          {user?.avatar_url ? <img src={user.avatar_url} alt="" /> : initial}
+        </span>
+        <span className="acct-name">{user?.display_name}</span>
+        <span className="acct-caret" aria-hidden="true">▾</span>
+      </button>
+
+      {open && (
+        <div ref={menuRef} className="acct-menu">
+          <div className="acct-head">
+            <span className="acct-avatar acct-avatar--lg" aria-hidden="true">
+              {user?.avatar_url ? <img src={user.avatar_url} alt="" /> : initial}
+            </span>
+            <span className="acct-head-name">
+              {user?.display_name} <TierBadge tierId={user?.tier_id ?? null} />
+            </span>
+          </div>
+
+          <nav className="acct-links" aria-label={t('nav_account_links')}>
+            {links.map(l => (
+              <a key={l.hash} href={l.hash} className="acct-link"
+                 aria-current={currentHash === l.hash ? 'page' : undefined}>{l.label}</a>
+            ))}
+          </nav>
+
+          {(themes.length > 0 || canPickPalette) && (
+            <div className="acct-section">
+              <span className="acct-label">{t('nav_appearance')}</span>
+              {themes.length > 0 && (
+                <div className="acct-seg" role="radiogroup" aria-label={t('nav_appearance')}>
+                  {themes.map(theme => (
+                    <button key={theme} type="button" role="radio" aria-checked={preference === theme}
+                            className="acct-seg-btn" onClick={() => setTheme(theme)} title={themeLabels[theme]}>
+                      <span aria-hidden="true">{themeIcons[theme]}</span> {themeLabels[theme]}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {canPickPalette && <PalettePicker variant="compact" />}
+            </div>
+          )}
+
+          {languages.length > 0 && (
+            <div className="acct-section">
+              <span className="acct-label">{t('nav_language')}</span>
+              <div className="acct-seg" role="radiogroup" aria-label={t('nav_language')}>
+                {languages.map(l => (
+                  <button key={l.value} type="button" role="radio" aria-checked={language === l.value}
+                          className="acct-seg-btn" onClick={() => setLanguage(l.value)}>
+                    {l.value === 'fr' ? 'Français' : 'English'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <button type="button" className="acct-logout" onClick={onLogout}>{t('nav_logout')}</button>
+        </div>
+      )}
+    </div>
   );
 }
 

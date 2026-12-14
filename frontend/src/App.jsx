@@ -44,6 +44,8 @@ const TermsPage       = lazy(() => import('./pages/TermsPage'));
 import './index.css';
 import './styles/mobile.css';
 import './styles/desktop.css';
+import './styles/navbar.css';
+import './styles/game.css';
 import './styles/account.css';
 import { listenPushClicks } from './utils/push';
 import { TutorialProvider } from './context/TutorialContext';

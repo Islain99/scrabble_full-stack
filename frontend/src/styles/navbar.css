@@ -1,0 +1,134 @@
+/* src/styles/navbar.css
+ *
+ * Barre de navigation (ordinateur et tablette ; le téléphone a son volet).
+ *   gauche : logo · centre : les 5 destinations de jeu · droite : crédits,
+ *   cloche, et le menu du compte (profil, boutique, paramètres, apparence,
+ *   langue, admin, déconnexion).
+ * La page courante est soulignée d'un filet or posé sur la bordure basse.
+ */
+
+.app-navbar {
+  position: sticky; top: 0; z-index: 100;
+  height: 60px; box-sizing: border-box;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: stretch; gap: 24px;
+  padding: 0 24px;
+  background: var(--bg-card);
+  border-bottom: 3px solid var(--border-primary);
+  transition: background 0.25s, border-color 0.25s;
+}
+
+/* ── Logo ── */
+.app-nav-brand { display: flex; align-items: baseline; align-self: center; gap: 8px; text-decoration: none; }
+.app-nav-wordmark {
+  font-family: 'Playfair Display', Georgia, serif; font-size: 1.6rem; font-weight: 900;
+  letter-spacing: -0.04em; color: var(--text-primary); line-height: 1;
+}
+.app-nav-year { font-family: 'DM Mono', monospace; font-size: 0.62rem; letter-spacing: 0.15em; color: var(--text-muted); }
+
+/* ── Destinations ── */
+.app-nav-links { display: flex; justify-content: center; align-items: stretch; gap: 4px; min-width: 0; }
+.app-nav-link {
+  position: relative; display: inline-flex; align-items: center; gap: 6px;
+  padding: 0 14px; white-space: nowrap; text-decoration: none;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.9rem; color: var(--text-muted);
+  transition: color 0.12s;
+}
+.app-nav-link:hover { color: var(--text-primary); }
+.app-nav-link[aria-current="page"] { color: var(--text-primary); font-weight: 700; }
+/* Filet de la page courante, posé sur la bordure basse de la barre */
+.app-nav-link[aria-current="page"]::after {
+  content: ''; position: absolute; left: 10px; right: 10px; bottom: -3px; height: 3px; background: var(--gold);
+}
+.app-nav-link:focus-visible, .acct-btn:focus-visible, .nav-credits:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px;
+}
+
+/* ── Zone droite ── */
+.app-nav-actions { display: flex; align-items: center; gap: 12px; }
+.app-nav-cta {
+  padding: 7px 14px; border-radius: 2px; text-decoration: none; white-space: nowrap;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.86rem; font-weight: 700;
+  color: var(--text-invert); background: var(--olive); border: 2px solid var(--olive-dk);
+  box-shadow: 2px 2px 0 var(--olive-dk);
+}
+
+/* ── Menu du compte ── */
+.acct { position: relative; }
+.acct-btn {
+  display: flex; align-items: center; gap: 8px; padding: 3px 8px 3px 3px; cursor: pointer;
+  background: transparent; border: 1.5px solid transparent; border-radius: 999px; color: var(--text-primary);
+  transition: border-color 0.12s, background 0.12s;
+}
+.acct-btn:hover, .acct-btn[aria-expanded="true"] { border-color: var(--border-muted); background: var(--bg-page-alt); }
+.acct-avatar {
+  width: 34px; height: 34px; flex: none; border-radius: 50%; overflow: hidden;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid var(--gold); background: var(--bg-page-alt);
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 1rem; color: var(--text-primary);
+}
+.acct-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.acct-avatar--lg { width: 44px; height: 44px; font-size: 1.25rem; }
+.acct-name {
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 0.95rem;
+}
+.acct-caret { font-size: 0.7rem; color: var(--text-muted); }
+
+.acct-menu {
+  position: absolute; top: calc(100% + 10px); right: 0; z-index: 120; width: 290px;
+  display: flex; flex-direction: column;
+  background: var(--bg-card); border: 2px solid var(--border-primary); border-radius: 3px;
+  box-shadow: 5px 5px 0 var(--shadow-card);
+}
+.acct-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-muted); }
+.acct-head-name {
+  display: inline-flex; align-items: center; gap: 6px; min-width: 0;
+  font-family: 'Playfair Display', Georgia, serif; font-weight: 700; font-size: 1.05rem; color: var(--text-primary);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.acct-links { display: flex; flex-direction: column; padding: 6px 0; border-bottom: 1px solid var(--border-muted); }
+.acct-link {
+  padding: 9px 16px; text-decoration: none;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.9rem; color: var(--text-primary);
+}
+.acct-link:hover, .acct-link:focus-visible { background: var(--bg-page-alt); outline: none; }
+.acct-link[aria-current="page"] { box-shadow: inset 3px 0 0 var(--gold); font-weight: 700; }
+.acct-section { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-muted); }
+.acct-label { font-family: 'DM Mono', monospace; font-size: 0.66rem; color: var(--text-muted); }
+.acct-seg { display: flex; border: 1.5px solid var(--border-muted); border-radius: 2px; overflow: hidden; }
+.acct-seg-btn {
+  flex: 1; padding: 6px 4px; cursor: pointer; border: 0; background: transparent;
+  font-family: 'DM Mono', monospace; font-size: 0.68rem; color: var(--text-muted); white-space: nowrap;
+}
+.acct-seg-btn + .acct-seg-btn { border-left: 1.5px solid var(--border-muted); }
+.acct-seg-btn[aria-checked="true"] { background: var(--bg-invert); color: var(--text-invert); }
+.acct-seg-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+.acct-logout {
+  margin: 10px 16px 14px; padding: 8px; cursor: pointer; border-radius: 2px;
+  background: transparent; border: 1.5px solid var(--brick); color: var(--brick);
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.86rem;
+}
+.acct-logout:hover { background: var(--brick); color: var(--bg-page); }
+
+/* ── Largeurs moyennes : on resserre, puis le nom du joueur disparaît ── */
+@media (max-width: 1240px) {
+  .app-navbar { gap: 14px; padding: 0 16px; }
+  .app-nav-link { padding: 0 9px; font-size: 0.84rem; }
+  .acct-name, .acct-caret { display: none; }
+  .acct-btn { padding: 3px; }
+}
+@media (max-width: 980px) {
+  .app-nav-year { display: none; }
+  .app-nav-wordmark { font-size: 1.3rem; }
+  .app-nav-link { padding: 0 6px; font-size: 0.78rem; }
+  .app-nav-actions { gap: 8px; }
+}
+
+/* Cloche des notifications : même gabarit discret que l'avatar */
+.app-nav-actions .nt-bell-btn {
+  width: 36px; height: 36px; font-size: 0.95rem;
+  background: transparent; border: 1.5px solid var(--border-muted); box-shadow: none;
+  transition: border-color 0.12s, background 0.12s;
+}
+.app-nav-actions .nt-bell-btn:hover,
+.app-nav-actions .nt-bell-btn[aria-expanded="true"] { border-color: var(--border-primary); background: var(--bg-page-alt); }

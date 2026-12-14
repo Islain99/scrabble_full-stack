@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 
 // selectByIndex : en mode échange, selectedTiles contient des indices de chevalet (et
 // onTileClick reçoit l'indice) — deux lettres identiques restent distinctes.
-const TileRack = ({ tiles, playerId, onTileClick, selectedTiles = [], selectedIndex = null, onSelectTile, selectByIndex = false }) => {
+const TileRack = ({ tiles, onTileClick, selectedTiles = [], selectedIndex = null, onSelectTile, selectByIndex = false }) => {
   const isSwapMode = onTileClick !== undefined;
   const [draggingIndex, setDraggingIndex] = useState(null);
   const rackRef = useTutorialRef('tile-rack');
@@ -37,7 +37,8 @@ const TileRack = ({ tiles, playerId, onTileClick, selectedTiles = [], selectedIn
       minHeight: '80px',
       transition: 'border-color 0.2s',
     }}>
-      <div style={{
+      {/* Étiquette : seulement en mode échange, où elle dit quoi faire */}
+      {isSwapMode && <div className="tile-rack-label" style={{
         position: 'absolute',
         top: '-12px',
         left: '50%',
@@ -55,8 +56,8 @@ const TileRack = ({ tiles, playerId, onTileClick, selectedTiles = [], selectedIn
         boxShadow: '2px 2px 0 var(--rack-shadow)',
         pointerEvents: 'none',
       }}>
-        {isSwapMode ? t('rack_tap_to_select') : t('rack_label', { n: playerId + 1 })}
-      </div>
+        {t('rack_tap_to_select')}
+      </div>}
 
       {tiles.length === 0 ? (
         <span style={{ color: 'var(--text-muted)', fontFamily: "'Libre Baskerville', serif", fontSize: '1rem', fontStyle: 'italic', opacity: 0.5 }}>
