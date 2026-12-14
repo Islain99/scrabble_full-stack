@@ -26,6 +26,7 @@ import { admin } from './admin.js';   // dashboard administrateur (adm_*)
 import { economy } from './economy.js';   // crédits, abonnements, indices (lot A3)
 import { a4 } from './a4.js';   // messagerie, profil, annonces (lot A4)
 import { shop } from './shop.js';   // boutique, paiements Stripe, CGU
+import { design } from './design.js';   // menu du compte, panneau de jeu
 
 export const translations = {
 
@@ -736,6 +737,7 @@ export const translations = {
     ...economy.fr,
     ...a4.fr,
     ...shop.fr,
+    ...design.fr,
   },
 
   // ════════════════════════════════════════════════════════════════
@@ -1444,6 +1446,7 @@ export const translations = {
     ...economy.en,
     ...a4.en,
     ...shop.en,
+    ...design.en,
   },
 };
 

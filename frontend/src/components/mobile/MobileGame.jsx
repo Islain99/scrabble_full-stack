@@ -51,9 +51,11 @@ export function MobileGameLayout({ top, board, status, dock }) {
  *   bagLabel: string,
  *   extra?: React.ReactNode,     // ex. bouton tutoriel
  *   below?: React.ReactNode,     // ex. minuteur
+ *   selfIndex?: number|null,     // le joueur de cet appareil : affiché « Vous »
+ *   selfLabel?: string,
  * }} props
  */
-export function ScoreStrip({ players, activeIndex, bagCount = null, bagLabel, extra = null, below = null }) {
+export function ScoreStrip({ players, activeIndex, bagCount = null, bagLabel, extra = null, below = null, selfIndex = null, selfLabel = '' }) {
   const panelRef = useTutorialRef('score-panel');
   return (
     <>
@@ -63,9 +65,14 @@ export function ScoreStrip({ players, activeIndex, bagCount = null, bagLabel, ex
             key={p.id ?? i}
             className="mg-player"
             data-active={i === activeIndex}
+            data-self={i === selfIndex}
             aria-current={i === activeIndex ? 'true' : undefined}
+            title={p.name}
           >
-            <span className="mg-player-name">{p.name}</span>
+            <span className="mg-player-name">
+              {i === selfIndex ? selfLabel : p.name}
+              {i === selfIndex && <span className="sr-only"> ({p.name})</span>}
+            </span>
             <span className="mg-player-score">{p.score}</span>
           </div>
         ))}

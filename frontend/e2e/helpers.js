@@ -33,5 +33,5 @@ export async function register(page, player) {
   await page.getByLabel('Mot de passe', { exact: true }).fill(player.password);
   await page.getByLabel('Confirmer le mot de passe').fill(player.password);
   await page.getByRole('button', { name: 'Créer mon compte' }).click();
-  await expect(page.getByRole('button', { name: 'Déconnexion' })).toBeVisible();
+  await expect(page.locator('.acct-btn')).toBeVisible();
 }

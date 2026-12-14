@@ -639,3 +639,56 @@ html.mg-lock .toast-stack {
   .profile-hist > :nth-child(5) { display: none; }
   .profile-hist > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ── Lot design : écran de jeu téléphone ──────────────────────────── */
+
+/* Texte lu par les lecteurs d'écran seulement */
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+
+/* Portrait : le plateau se range sous les scores, la consigne descend
+   juste au-dessus du chevalet ; la place libre reste entre les deux. */
+@media not ((max-height: 500px) and (orientation: landscape)) {
+  .mg-board { justify-content: space-between; padding-top: 10px; padding-bottom: 6px; }
+}
+
+/* Bandeau des scores : « Vous » prend peu de place, l'adversaire garde
+   son nom en entier aussi souvent que possible. */
+.mg-player { flex: 1 1 auto; }
+.mg-player[data-self="true"] { flex: 0 1 auto; }
+.mg-player-score { font-family: 'Playfair Display', Georgia, serif; font-weight: 900; font-variant-numeric: lining-nums tabular-nums; }
+.mg-player[data-active="true"] { background: var(--bg-page-alt); color: var(--text-primary); border-color: transparent; box-shadow: inset 0 -3px 0 var(--gold); }
+.mg-player[data-active="true"] .mg-player-score { color: var(--text-primary); }
+.mg-bag { background: var(--tile-bg); border: 1px solid var(--tile-border); box-shadow: 1px 1px 0 var(--tile-shadow); }
+.mg-bag-count { color: var(--tile-text); }
+.mg-bag-label { color: var(--tile-score); }
+
+/* Outils (pause, aide, plus) : petits carrés discrets */
+.mg-strip .pause-btn,
+.mg-strip .tutorial-btn {
+  width: 34px !important; height: 34px !important;
+  border-radius: 3px !important;
+  border: 1.5px solid var(--border-muted) !important;
+  background: transparent !important;
+  box-shadow: none !important; transform: none !important;
+}
+.mg-strip .tutorial-btn { align-self: center; }
+.mg-strip .tutorial-btn > span { font-size: 1rem !important; color: var(--text-primary) !important; }
+.mg-strip .pause-btn[aria-pressed="true"] { background: var(--bg-invert) !important; color: var(--text-invert); }
+
+/* Cloche de la barre mobile : même gabarit que le bouton menu */
+.mnav-right .nt-bell-btn {
+  width: 40px; height: 36px; border-radius: 3px; box-shadow: none;
+  background: transparent; border: 2px solid var(--border-primary);
+}
+
+/* Bouton « Jouer » désactivé : en creux, lisible, sans ombre */
+.mg-btn--play:disabled {
+  opacity: 1;
+  background: transparent;
+  border: 2px dashed color-mix(in srgb, var(--tile-bg) 40%, transparent);
+  box-shadow: none;
+  color: color-mix(in srgb, var(--tile-bg) 60%, transparent);
+}

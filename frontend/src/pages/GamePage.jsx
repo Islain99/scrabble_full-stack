@@ -5,7 +5,6 @@ import { useSettings }  from '../context/SettingsContext';
 import { useLanguage }  from '../context/LanguageContext';
 import { useGameLogic } from '../hooks/useGameLogic';
 
-import GameHeader  from '../components/GameHeader';
 import Board       from '../components/Board';
 import TileRack    from '../components/TileRack';
 import ScorePanel  from '../components/ScorePanel';
@@ -22,7 +21,8 @@ import {
   MobileGameLayout, ScoreStrip, MobileRack, ActionButton, PlayButton, MoreMenu, StatusLine,
 } from '../components/mobile/MobileGame';
 import { outcomeFor } from '../utils/gameResult';
-import DesktopGameLayout, { Legend } from '../components/DesktopGameLayout';
+import DesktopGameLayout from '../components/DesktopGameLayout';
+import { GameStatus, ScoreSheet, WordPreview, PanelLegend } from '../components/GamePanel';
 import MoveHistory, { HistoryButton } from '../components/MoveHistory';
 import { lastPlayedCells } from '../utils/gameState';
 import { setPresenceActivity } from '../utils/presence';
@@ -31,39 +31,6 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useEconomy } from '../context/EconomyContext';
 import { getHint } from '../api/economyService';
 import { choosable } from '../utils/appConfig';
-
-// ── ScorePreview ──────────────────────────────────────────────────
-
-function ScorePreview({ score, count, t, tp, compact = false }) {
-  if (count === 0) return null;
-
-  // Version sur une ligne (écran de jeu ordinateur / tablette)
-  if (compact) {
-    return (
-      <div className="dg-preview-card">
-        <div className="dg-preview-text">
-          <span className="dg-preview-label">{t('game_score_preview')}</span>
-          <span className="dg-preview-count">{tp('game_tile', count)}</span>
-        </div>
-        <span className="dg-preview-score">+{score}</span>
-      </div>
-    );
-  }
-
-  return (
-    <div style={{ background: 'var(--bg-card)', border: '2px solid var(--gold)', borderRadius: '2px', padding: '10px 16px', textAlign: 'center', boxShadow: '3px 3px 0 var(--gold)',}}>
-      <div style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.6rem', color: 'var(--text-muted)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '4px',}}>
-        {t('game_score_preview')}
-      </div>
-      <div style={{ fontFamily: "'Playfair Display', serif", fontSize: '2rem', fontWeight: 900, color: 'var(--gold)', lineHeight: 1,}}>
-        +{score}
-      </div>
-      <div style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.6rem', color: 'var(--text-muted)', marginTop: '2px',}}>
-        {tp('game_tile', count)}
-      </div>
-    </div>
-  );
-}
 
 // ── Pause ─────────────────────────────────────────────────────────
 
@@ -474,6 +441,8 @@ export default function GamePage() {
             <ScoreStrip
               players={players}
               activeIndex={activeIndex}
+              selfIndex={players.findIndex(p => !p.is_ai)}
+              selfLabel={t('gs_you_cap')}
               bagCount={settings.showRemainingTiles ? (game.gameState.remaining_tiles?.length ?? 0) : null}
               bagLabel={`${t('mg_bag')} · ${languageTag(game.gameState.language)}`}
               extra={<>{pauseButton}<TutorialButton t={t} inline /></>}
@@ -577,17 +546,16 @@ export default function GamePage() {
   }
 
   // ── Écran de jeu : ordinateur et tablette ─────────────────────
-  // Tout tient dans la fenêtre, sans défilement (styles/desktop.css) :
-  //   - paysage : plateau + chevalet à gauche, scores et actions à droite ;
-  //   - portrait (tablette verticale) : plateau en haut, scores et actions dessous.
+  // Tout tient dans la fenêtre, sans défilement (styles/game.css) :
+  //   - paysage : plateau + chevalet à gauche, panneau de la partie à droite ;
+  //   - portrait (tablette verticale) : plateau en haut, panneau dessous.
+  const currentPlayer = game.gameState.players[game.gameState.current_player_index];
+  const humanId = game.gameState.players.find(p => !p.is_ai)?.id ?? null;
+  const placed = game.placements.length;
+  const busyTurn = game.isAITurn;
+
   return (
     <DesktopGameLayout>
-
-      <GameHeader
-        gameState={game.gameState}
-        timer={{ remaining: game.turnRemaining, paused: game.paused }}
-        actions={<div style={{ display: 'flex', gap: '8px' }}><HistoryButton onClick={() => setShowHistory(true)} />{pauseButton}<TutorialButton t={t} inline /></div>}
-      />
       {pauseOverlay}
       {historyModal}
 
@@ -612,149 +580,95 @@ export default function GamePage() {
               highlight={lastMove}
             />
           </div>
-
-          <div className="dg-below">
-            <div className="dg-rack" data-tutorial="tile-rack">
-              <TileRack
-                tiles={game.rackTilesForDisplay}
-                playerId={game.activePlayerId}
-                onTileClick={game.isSwapMode ? game.toggleTileForSwap : undefined}
-                selectedTiles={game.selectedTilesToSwap}
-                selectedIndex={selectedRackIndex}
-                onSelectTile={handleSelectRackTile}
-              />
-            </div>
-          </div>
-        </div>
-
-        {/* ── Consigne + légende (sous la colonne de droite, ou sous le chevalet en portrait) ── */}
-        <div className="dg-info">
-          <div className="dg-hint">
-            {game.isSwapMode
-              ? tp('game_swap_count', game.selectedTilesToSwap.length)
-              : t('game_drag_hint')}
-          </div>
-          <div ref={legendRef} className="dg-legend">
-            <Legend t={t} />
-          </div>
-        </div>
-
-        {/* ── Scores et actions ─────────────────────────────── */}
-        <aside className="game-sidebar dg-side">
-          <div className="dg-scores" data-tutorial="score-panel">
-            <ScorePanel
-              compact
-              players={game.gameState.players}
-              currentPlayerId={game.activePlayerId}
-              remainingTiles={game.gameState.remaining_tiles?.length ?? 0}
+          <div className="dg-rack" data-tutorial="tile-rack">
+            <TileRack
+              tiles={game.rackTilesForDisplay}
+              playerId={game.activePlayerId}
+              onTileClick={game.isSwapMode ? game.toggleTileForSwap : undefined}
+              selectedTiles={game.selectedTilesToSwap}
+              selectedIndex={selectedRackIndex}
+              onSelectTile={handleSelectRackTile}
             />
           </div>
+        </div>
 
-          <div ref={scorePreviewRef} className="dg-preview" data-tutorial="score-preview">
-            {settings.showScorePreview && (
-              <ScorePreview
-                compact
-                score={game.previewScore}
-                count={game.placements.length}
-                t={t}
-                tp={tp}
-              />
+        {/* ── Panneau de la partie ──────────────────────────── */}
+        <aside className="game-sidebar dg-side">
+          <GameStatus
+            mine={!busyTurn}
+            thinking={busyTurn}
+            playerName={currentPlayer?.name}
+            bag={settings.showRemainingTiles ? (game.gameState.remaining_tiles?.length ?? 0) : null}
+            language={languageTag(game.gameState.language)}
+            timer={settings.turnDuration > 0 && (
+              <TurnTimer duration={settings.turnDuration} remaining={game.turnRemaining ?? settings.turnDuration} paused={game.paused} />
             )}
-          </div>
+            tools={<><HistoryButton onClick={() => setShowHistory(true)} />{pauseButton}<TutorialButton t={t} inline /></>}
+          />
 
-          <div className="dg-actions">
-            {/* Valider */}
-            <span ref={btnValidateRef} data-tutorial="btn-validate" style={{ display: 'contents' }}>
-              <RetroButton
-                variant="primary"
-                fullWidth
-                style={{ gridColumn: '1 / -1' }}
-                disabled={game.placements.length === 0 || game.isAITurn || game.isSwapMode}
-                onClick={handleValidate}
-              >
-                ✓ {t('btn_validate')} ({game.placements.length})
-              </RetroButton>
-            </span>
+          <ScoreSheet players={game.gameState.players} currentPlayerId={game.activePlayerId} selfId={humanId} />
 
-            {/* Passer */}
-            <span ref={btnPassRef} data-tutorial="btn-pass" style={{ display: 'contents' }}>
-              <RetroButton
-                variant="default"
-                fullWidth
-                disabled={game.placements.length > 0 || game.isAITurn || game.isSwapMode}
-                onClick={game.handlePassTurn}
-              >
-                → {t('btn_pass')}
-              </RetroButton>
-            </span>
+          <section className="ga" aria-label={t('ga_actions')}>
+            <WordPreview
+              ref={scorePreviewRef}
+              count={game.isSwapMode ? 0 : placed}
+              score={settings.showScorePreview ? game.previewScore : null}
+              message={game.isSwapMode
+                ? (game.selectedTilesToSwap.length ? tp('game_swap_count', game.selectedTilesToSwap.length) : t('game_swap_hint'))
+                : t('game_drag_hint')}
+            />
 
-            {/* Mélanger */}
-            <RetroButton
-              variant="default"
-              fullWidth
-              disabled={game.placements.length > 0 || game.isAITurn}
-              onClick={game.handleShuffleRack}
-            >
-              ⇅ {t('game_shuffle')}
-            </RetroButton>
-
-            {/* Indice (lot A3) */}
-            {hintAvailable && (
-              <RetroButton
-                variant="default"
-                fullWidth
-                style={{ gridColumn: '1 / -1' }}
-                disabled={hintBusy || game.placements.length > 0 || game.isAITurn || game.isSwapMode}
-                onClick={handleHint}
-                title={t('hint_title')}
-              >
-                💡 {hintBusy ? t('hint_busy') : hintLabel}
-              </RetroButton>
+            {game.isSwapMode ? (
+              <div className="ga-stack">
+                <button type="button" className="ga-play ga-play--swap"
+                  disabled={game.selectedTilesToSwap.length === 0 || placed > 0}
+                  onClick={game.handleSwapTiles}>
+                  ⇄ {game.selectedTilesToSwap.length
+                    ? tp('ga_exchange_confirm', game.selectedTilesToSwap.length)
+                    : t('ga_exchange')}
+                </button>
+                <button type="button" className="ga-btn" onClick={() => game.clearSwapMode()}>
+                  {t('game_swap_cancel')}
+                </button>
+              </div>
+            ) : (
+              <>
+                <span ref={btnValidateRef} data-tutorial="btn-validate" style={{ display: 'contents' }}>
+                  <button type="button" className="ga-play"
+                    disabled={placed === 0 || busyTurn}
+                    onClick={handleValidate}>
+                    ✓ {t('ga_play')}
+                  </button>
+                </span>
+                <div className="ga-row">
+                  <span ref={btnPassRef} data-tutorial="btn-pass" style={{ display: 'contents' }}>
+                    <button type="button" className="ga-btn" disabled={placed > 0 || busyTurn} onClick={game.handlePassTurn}>
+                      <span className="ga-ico" aria-hidden="true">→</span>{t('btn_pass')}
+                    </button>
+                  </span>
+                  <button type="button" className="ga-btn" disabled={placed > 0 || busyTurn} onClick={game.handleShuffleRack}>
+                    <span className="ga-ico" aria-hidden="true">⇅</span>{t('ga_shuffle')}
+                  </button>
+                  <button type="button" className="ga-btn" disabled={placed > 0 || busyTurn} onClick={() => game.initSwapMode()}>
+                    <span className="ga-ico" aria-hidden="true">⇄</span>{t('ga_exchange')}
+                  </button>
+                </div>
+                {hintAvailable && (
+                  <button type="button" className="ga-hint"
+                    disabled={hintBusy || placed > 0 || busyTurn}
+                    onClick={handleHint} title={t('hint_title')}>
+                    <span aria-hidden="true">💡</span> {hintBusy ? t('hint_busy') : hintLabel}
+                  </button>
+                )}
+              </>
             )}
+          </section>
 
-            {/* Mode échange */}
-            <div className={game.isSwapMode ? 'dg-swap dg-swap--open' : 'dg-swap'}>
-              {game.isSwapMode ? (
-                <>
-                  <div className="dg-swap-hint">{t('game_swap_hint')}</div>
-                  <RetroButton
-                    variant="danger"
-                    fullWidth
-                    disabled={game.selectedTilesToSwap.length === 0 || game.placements.length > 0}
-                    onClick={game.handleSwapTiles}
-                  >
-                    {t('btn_exchange')} ({game.selectedTilesToSwap.length})
-                  </RetroButton>
-                  <RetroButton
-                    variant="default"
-                    fullWidth
-                    onClick={() => game.clearSwapMode()}
-                  >
-                    {t('game_swap_cancel')}
-                  </RetroButton>
-                </>
-              ) : (
-                <RetroButton
-                  variant="tobacco"
-                  fullWidth
-                  disabled={game.isAITurn || game.placements.length > 0}
-                  onClick={() => game.initSwapMode()}
-                >
-                  ⇄ {t('game_swap_mode')}
-                </RetroButton>
-              )}
-            </div>
-
-            {/* Abandonner */}
-            <div className="dg-resign">
-              <RetroButton
-                variant="danger"
-                fullWidth
-                onClick={() => game.setShowAbandonModal(true)}
-              >
-                ✕ {t('game_abandon')}
-              </RetroButton>
-            </div>
+          <div className="dg-foot">
+            <PanelLegend ref={legendRef} />
+            <button type="button" className="ga-resign" onClick={() => game.setShowAbandonModal(true)}>
+              {t('game_abandon')}
+            </button>
           </div>
         </aside>
       </div>
