@@ -112,7 +112,7 @@ export const translations = {
     toast_ai_error:       "L'IA a rencontré une erreur. Tour passé.",
     toast_start_error:    'Impossible de démarrer la partie. Vérifiez votre connexion.',
     toast_place_first:    'Placez au moins une lettre sur le plateau.',
-    toast_bingo:          'Scrabble ! 7 lettres posées : 50 points de bonus.',
+    toast_bingo:          'Carton plein ! 7 lettres posées : 50 points de bonus.',
     toast_word_invalid:   'Mot invalide ou placement illégal.',
     toast_passed:         'Tour passé.',
     toast_pass_error:     'Impossible de passer le tour.',
@@ -141,7 +141,7 @@ export const translations = {
     mp_copied:          'Copié !',
     mp_copy_link:       'Copier le lien',
     mp_share:           'Partager',
-    mp_share_text:      'Rejoins ma partie de Scrabble ! Code : {{code}}',
+    mp_share_text:      'Rejoins ma partie de Verbatile ! Code : {{code}}',
     mp_back_home:       "Retour à l'accueil",
     mp_your_turn:       'Votre tour',
     mp_your_rack:       'Votre chevalet',
@@ -453,7 +453,7 @@ export const translations = {
     legend_dl: 'Double lettre',
 
     // ── Écran démarrage ───────────────────────────────────────────
-    start_edition:            'Édition de Luxe — 1972',
+    start_edition:            'Le jeu de lettres bilingue',
     start_subtitle:           'Le jeu classique des mots croisés',
     start_btn:                'Démarrer la partie',
     start_loading:            'Démarrage…',
@@ -597,7 +597,7 @@ export const translations = {
     tuto_finish: 'Terminer',
     tuto_open_btn_title: 'Aide & tutoriel',
   
-    tuto_step0_title: 'Bienvenue sur Scrabble !',
+    tuto_step0_title: 'Bienvenue sur Verbatile !',
     tuto_step0_body:  'Ce tutoriel vous guidera à travers les bases du jeu en quelques étapes. Vous pouvez le relancer à tout moment via le bouton « ? ».',
   
     tuto_step1_title: 'Le plateau de jeu',
@@ -852,7 +852,7 @@ export const translations = {
     mp_copied:          'Copied!',
     mp_copy_link:       'Copy link',
     mp_share:           'Share',
-    mp_share_text:      'Join my Scrabble game! Code: {{code}}',
+    mp_share_text:      'Join my Verbatile game! Code: {{code}}',
     mp_back_home:       'Back to home',
     mp_your_turn:       'Your turn',
     mp_your_rack:       'Your rack',
@@ -1164,7 +1164,7 @@ export const translations = {
     legend_dl: 'Double Letter',
 
     // ── Start screen ──────────────────────────────────────────────
-    start_edition:            'Luxury Edition — 1972',
+    start_edition:            'The bilingual word game',
     start_subtitle:           'The classic crossword board game',
     start_btn:                'Start Game',
     start_loading:            'Starting…',
@@ -1308,7 +1308,7 @@ export const translations = {
     tuto_finish: 'Finish',
     tuto_open_btn_title: 'Help & tutorial',
   
-    tuto_step0_title: 'Welcome to Scrabble!',
+    tuto_step0_title: 'Welcome to Verbatile!',
     tuto_step0_body:  'This tutorial will walk you through the basics of the game in a few steps. You can reopen it at any time using the "?" button.',
   
     tuto_step1_title: 'The game board',

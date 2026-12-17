@@ -9,7 +9,7 @@ const BONUS_STYLES = {
   DM:      { bg: 'var(--bonus-dm)',    label: '2M', text: 'var(--bonus-dm-text)' },
   TL:      { bg: 'var(--bonus-tl)',    label: '3L', text: 'var(--bonus-tl-text)' },
   DL:      { bg: 'var(--bonus-dl)',    label: '2L', text: 'var(--bonus-dl-text)' },
-  START:   { bg: 'var(--bonus-start)', label: '★',  text: 'var(--bonus-start-text)' },
+  START:   { bg: 'var(--bonus-start)', label: '◆',  text: 'var(--bonus-start-text)' },
   DEFAULT: { bg: null, label: '', text: '' },
 };
 

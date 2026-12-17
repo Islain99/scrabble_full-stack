@@ -6,7 +6,7 @@ from __future__ import annotations
 
 TEXTS: dict[str, dict[str, tuple[str, str]]] = {
     "fr": {
-        "game_invite":     ("Invitation à jouer", "{name} vous invite à une partie de Scrabble."),
+        "game_invite":     ("Invitation à jouer", "{name} vous invite à une partie de Verbatile."),
         "friend_request":  ("Demande d'ami", "{name} veut vous ajouter en ami."),
         "friend_accepted": ("Nouvel ami", "{name} a accepté votre demande d'ami."),
         "message":         ("{title}", "{preview}"),
@@ -19,7 +19,7 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "announcement":    ("{title}", "{body}"),
     },
     "en": {
-        "game_invite":     ("Game invitation", "{name} invites you to a game of Scrabble."),
+        "game_invite":     ("Game invitation", "{name} invites you to a game of Verbatile."),
         "friend_request":  ("Friend request", "{name} wants to add you as a friend."),
         "friend_accepted": ("New friend", "{name} accepted your friend request."),
         "message":         ("{title}", "{preview}"),

@@ -162,7 +162,7 @@ function WaitingScreen({ roomId, onCancel, settings = null, hostName = '' }) {
     }).catch(() => {});
   };
   const share = () => {
-    navigator.share({ title: 'Scrabble', text: t('mp_share_text', { code: formatCode(roomId) }), url: link }).catch(() => {});
+    navigator.share({ title: 'Verbatile', text: t('mp_share_text', { code: formatCode(roomId) }), url: link }).catch(() => {});
   };
 
   return (

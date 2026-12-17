@@ -55,7 +55,7 @@ export default function LoginPage() {
             margin:        0,
             color:         'var(--text-primary)',
           }}>
-            SCRABBLE
+            VERBATILE
           </h1>
           <div className="s-gold-bar" style={{ margin: '10px auto' }} />
           <MonoLabel size="sm" color="var(--text-muted)">{t('login_subtitle')}</MonoLabel>

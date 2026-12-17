@@ -113,7 +113,7 @@ export default function AccountCard() {
     try {
       const data = await exportMyData();
       const stamp = new Date().toISOString().slice(0, 10);
-      const how = await saveJson(data, `scrabble-mes-donnees-${stamp}.json`);
+      const how = await saveJson(data, `verbatile-mes-donnees-${stamp}.json`);
       setNote({ tone: 'ok', text: t(how === 'copied' ? 'acc_export_copied' : 'acc_export_ok') });
     } catch (err) {
       setNote({ tone: 'error', text: errorOf(err, t('acc_export_failed')) });

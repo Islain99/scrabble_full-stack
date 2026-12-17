@@ -13,7 +13,7 @@ self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; } catch { payload = {}; }
   const data = payload.data || payload.notification || {};
-  const title = data.title || 'Scrabble';
+  const title = data.title || 'Verbatile';
 
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

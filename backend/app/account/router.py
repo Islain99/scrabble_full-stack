@@ -47,7 +47,7 @@ async def export_my_data(current_user: User = Depends(get_current_user), db: Asy
     return Response(
         content=json.dumps(data, ensure_ascii=False, indent=2, default=str),
         media_type="application/json",
-        headers={"Content-Disposition": f'attachment; filename="scrabble-mes-donnees-{stamp}.json"',
+        headers={"Content-Disposition": f'attachment; filename="verbatile-mes-donnees-{stamp}.json"',
                  "Cache-Control": "no-store"},
     )
 

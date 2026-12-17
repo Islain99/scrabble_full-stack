@@ -301,7 +301,7 @@ def test_game_update_messages(monkeypatch):
 
 def test_push_texts_render_in_both_languages():
     from app.push.messages import render
-    assert render("game_invite", "fr", {"name": "Alice"}) == ("Invitation à jouer", "Alice vous invite à une partie de Scrabble.")
+    assert render("game_invite", "fr", {"name": "Alice"}) == ("Invitation à jouer", "Alice vous invite à une partie de Verbatile.")
     assert render("game_won", "en", {"name": "Bruno", "me": 300, "them": 250})[1] == "You beat Bruno 300–250."
     assert render("your_turn", "de", {})[0] == "À vous de jouer"     # langue inconnue → français
 

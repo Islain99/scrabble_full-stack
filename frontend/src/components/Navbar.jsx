@@ -93,9 +93,8 @@ export default function Navbar() {
 
   return (
     <nav className="app-navbar" aria-label={t('nav_main')}>
-      <a href="#/" className="app-nav-brand" aria-label="Scrabble — 1972">
-        <span className="app-nav-wordmark">SCRABBLE</span>
-        <span className="app-nav-year" aria-hidden="true">1972</span>
+      <a href="#/" className="app-nav-brand" aria-label="Verbatile">
+        <span className="app-nav-wordmark">VERBATILE</span>
       </a>
 
       <div className="app-nav-links">
@@ -280,7 +279,7 @@ function MobileNavbar({
     <>
       <nav className="mnav" aria-label="Navigation">
         <div style={{ display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
-          <a href="#/" className="mnav-logo">SCRABBLE</a>
+          <a href="#/" className="mnav-logo">VERBATILE</a>
           {current && <span className="mnav-page">{current.label}</span>}
         </div>
         <div className="mnav-right">
