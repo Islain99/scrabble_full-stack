@@ -2,6 +2,7 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { useTutorialRef } from '../context/TutorialContext';
 import { useLanguage } from '../context/LanguageContext';
+import { BONUS_MAP } from '../data/constants';
 
 const BONUS_STYLES = {
   TM:      { bg: 'var(--bonus-tm)',    label: '3M', text: 'var(--bonus-tm-text)' },
@@ -21,13 +22,10 @@ const COMPACT_BOARD_STYLE = {
   boxShadow: '3px 3px 0 var(--board-shadow)',
 };
 
+// Case bonus d'une case du plateau ; la disposition vient de BONUS_MAP (miroir du backend)
 const getBonus = (r, c) => {
   if (r === 7 && c === 7) return 'START';
-  if (([0,7,14].includes(r) && [0,7,14].includes(c)) && !(r===7&&c===7)) return 'TM';
-  if ((r===c||r+c===14) && [1,2,3,4,10,11,12,13].includes(r) && r!==7 && c!==7) return 'DM';
-  if (([1,13].includes(r)&&[5,9].includes(c))||([5,9].includes(r)&&[1,5,9,13].includes(c))) return 'TL';
-  if (([0,14].includes(r)&&[3,11].includes(c))||([2,12].includes(r)&&[6,8].includes(c))||([3,11].includes(r)&&[0,7,14].includes(c))||([6,8].includes(r)&&[2,6,8,12].includes(c))||(r===7&&[3,11].includes(c))) return 'DL';
-  return 'DEFAULT';
+  return BONUS_MAP[`${r}-${c}`] || 'DEFAULT';
 };
 
 // highlight : cases du dernier coup joué ([[r, c], …]), mises en évidence
