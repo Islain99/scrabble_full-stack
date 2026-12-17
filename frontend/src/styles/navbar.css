@@ -23,7 +23,6 @@
   font-family: 'Playfair Display', Georgia, serif; font-size: 1.6rem; font-weight: 900;
   letter-spacing: -0.04em; color: var(--text-primary); line-height: 1;
 }
-.app-nav-year { font-family: 'DM Mono', monospace; font-size: 0.62rem; letter-spacing: 0.15em; color: var(--text-muted); }
 
 /* ── Destinations ── */
 .app-nav-links { display: flex; justify-content: center; align-items: stretch; gap: 4px; min-width: 0; }
@@ -118,7 +117,6 @@
   .acct-btn { padding: 3px; }
 }
 @media (max-width: 980px) {
-  .app-nav-year { display: none; }
   .app-nav-wordmark { font-size: 1.3rem; }
   .app-nav-link { padding: 0 6px; font-size: 0.78rem; }
   .app-nav-actions { gap: 8px; }

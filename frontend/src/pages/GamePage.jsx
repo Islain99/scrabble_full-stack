@@ -263,7 +263,7 @@ export default function GamePage() {
             {t('start_edition')}
           </div>
           <h1 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 'clamp(2.5rem, 6vw, 4rem)', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.04em', margin: '0 0 4px',}}>
-            SCRABBLE
+            VERBATILE
           </h1>
           <div style={{ height: '3px', background: 'var(--gold)', margin: '8px auto 12px', width: '60px',}} />
           <p style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: '2rem',}}>

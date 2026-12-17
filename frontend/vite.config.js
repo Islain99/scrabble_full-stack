@@ -37,9 +37,9 @@ export default defineConfig({
       includeAssets: ['favicon.png', 'icons/apple-touch-icon.png'],
       manifest: {
         id: '/',
-        name: 'Scrabble',
-        short_name: 'Scrabble',
-        description: 'Le jeu de lettres classique, en solo contre l\'IA ou en multijoueur.',
+        name: 'Verbatile',
+        short_name: 'Verbatile',
+        description: 'Le jeu de lettres bilingue, en solo contre l\'IA ou en multijoueur.',
         lang: 'fr',
         dir: 'ltr',
         theme_color: '#F5EDD6',

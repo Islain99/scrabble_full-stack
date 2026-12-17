@@ -75,16 +75,17 @@
   --board-cell-hover:    rgba(201,162,39,0.45);
   --board-rivet:         #8C6D12;
   /* Cases bonus */
-  --bonus-tm:            #D2453A;
-  --bonus-tm-text:       #FFF1EE;
-  --bonus-dm:            #F0A9A0;
-  --bonus-dm-text:       #5C1A14;
-  --bonus-tl:            #2E6FB7;
-  --bonus-tl-text:       #EEF5FF;
-  --bonus-dl:            #9CCAEB;
-  --bonus-dl-text:       #0E3352;
-  --bonus-start:         #F0A9A0;
-  --bonus-start-text:    #5C1A14;
+  /* Code couleur propre à Verbatile : aubergine, moutarde, vert sapin, sauge */
+  --bonus-tm:            #6E3B8F;
+  --bonus-tm-text:       #F7EEFC;
+  --bonus-dm:            #E6B54A;
+  --bonus-dm-text:       #3B2705;
+  --bonus-tl:            #1F6E5B;
+  --bonus-tl-text:       #E8F7F1;
+  --bonus-dl:            #A8D2B6;
+  --bonus-dl-text:       #12392B;
+  --bonus-start:         #E6B54A;
+  --bonus-start-text:    #3B2705;
   /* Ombres & grille */
   --shadow-card:         #B8392C;
   --bg-grid-line:        rgba(31,35,40,0.05);
@@ -152,16 +153,17 @@
   --board-cell-hover:    rgba(227,179,65,0.35);
   --board-rivet:         #8C6D12;
   /* Cases bonus */
-  --bonus-tm:            #9E2E26;
-  --bonus-tm-text:       #FFD6CF;
-  --bonus-dm:            #7A3F3A;
-  --bonus-dm-text:       #FFD9D3;
-  --bonus-tl:            #1F4E85;
-  --bonus-tl-text:       #CFE3FF;
-  --bonus-dl:            #2C5E80;
-  --bonus-dl-text:       #CDE8FA;
-  --bonus-start:         #7A3F3A;
-  --bonus-start-text:    #FFD9D3;
+  /* Code couleur propre à Verbatile : aubergine, moutarde, vert sapin, sauge */
+  --bonus-tm:            #5B2F78;
+  --bonus-tm-text:       #EEDDF8;
+  --bonus-dm:            #8A6A1E;
+  --bonus-dm-text:       #FFF1CC;
+  --bonus-tl:            #17594A;
+  --bonus-tl-text:       #D2F2E6;
+  --bonus-dl:            #2D5C49;
+  --bonus-dl-text:       #D6F1E2;
+  --bonus-start:         #8A6A1E;
+  --bonus-start-text:    #FFF1CC;
   /* Ombres & grille */
   --shadow-card:         #000000;
   --bg-grid-line:        rgba(227,179,65,0.035);

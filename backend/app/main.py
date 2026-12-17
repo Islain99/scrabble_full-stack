@@ -163,7 +163,7 @@ async def lifespan(application: FastAPI):
 # ── Application ────────────────────────────────────────────────────
 
 app = FastAPI(
-    title="Scrabble API",
+    title="Verbatile API",
     description="Backend Scrabble — Firebase Auth + PostgreSQL + Moteur de jeu",
     version="2.1.0",
     lifespan=lifespan,
@@ -246,4 +246,4 @@ async def health():
 
 @app.get("/", tags=["Système"])
 async def root():
-    return {"message": "Scrabble API v2.1 — Firebase Auth + PostgreSQL"}
+    return {"message": "Verbatile API v2.1 — Firebase Auth + PostgreSQL"}

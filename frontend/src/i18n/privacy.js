@@ -13,7 +13,7 @@ export const privacy = {
   fr: {
     title: 'Politique de confidentialité',
     updated: 'Dernière mise à jour : 13 décembre 2026',
-    intro: "Cette page explique quels renseignements personnels l'application Scrabble recueille, pourquoi, "
+    intro: "Cette page explique quels renseignements personnels l'application Verbatile recueille, pourquoi, "
       + "où ils sont conservés, qui peut les lire et comment vous pouvez les consulter, les télécharger ou les "
       + "supprimer. Elle suit la Loi sur la protection des renseignements personnels dans le secteur privé du "
       + 'Québec (Loi 25).',
@@ -133,7 +133,7 @@ export const privacy = {
   en: {
     title: 'Privacy policy',
     updated: 'Last updated: December 13, 2026',
-    intro: 'This page explains what personal information the Scrabble app collects, why, where it is stored, '
+    intro: 'This page explains what personal information the Verbatile app collects, why, where it is stored, '
       + 'who can read it, and how you can view, download or delete it. It follows Québec\'s Act respecting the '
       + 'protection of personal information in the private sector (Law 25).',
     contactLabel: 'Person in charge of the protection of personal information',

@@ -15,7 +15,7 @@ export const terms = {
   fr: {
     title: "Conditions d'utilisation et de vente",
     updated: 'En vigueur depuis le 13 décembre 2026',
-    intro: "Ces conditions encadrent l'utilisation de l'application Scrabble et les achats qu'on peut y faire "
+    intro: "Ces conditions encadrent l'utilisation de l'application Verbatile et les achats qu'on peut y faire "
       + "(abonnements et crédits). En créant un compte ou en faisant un achat, vous les acceptez. Elles ne "
       + "retirent aucun droit que vous accorde la loi, notamment la Loi sur la protection du consommateur du Québec.",
     sellerLabel: 'Vendeur et contact',
@@ -26,7 +26,7 @@ export const terms = {
         items: [
           "Le jeu, en solo comme en multijoueur, est gratuit. Les abonnements et les crédits sont facultatifs.",
           "Nous faisons évoluer l'application : des fonctions peuvent être ajoutées, modifiées ou retirées. Nous visons un service continu, sans pouvoir garantir l'absence de pannes ou d'interruptions.",
-          "L'application n'est ni affiliée ni approuvée par les titulaires de la marque Scrabble.",
+          "L'application n'est ni affiliée ni approuvée par les titulaires de la marque Scrabble®, avec laquelle Verbatile n'a aucun lien.",
         ],
       },
       {
@@ -111,7 +111,7 @@ export const terms = {
   en: {
     title: 'Terms of use and sale',
     updated: 'Effective December 13, 2026',
-    intro: 'These terms govern the use of the Scrabble app and the purchases you can make in it (subscriptions '
+    intro: 'These terms govern the use of the Verbatile app and the purchases you can make in it (subscriptions '
       + 'and credits). By creating an account or making a purchase, you accept them. They do not remove any right '
       + 'the law gives you, including under Québec\'s Consumer Protection Act.',
     sellerLabel: 'Seller and contact',
@@ -122,7 +122,7 @@ export const terms = {
         items: [
           'The game, solo and multiplayer, is free. Subscriptions and credits are optional.',
           'We keep improving the app: features may be added, changed or removed. We aim for a continuous service but cannot guarantee it will be free of outages or interruptions.',
-          'The app is not affiliated with or endorsed by the owners of the Scrabble trademark.',
+          'The app is not affiliated with or endorsed by the owners of the Scrabble® trademark, which Verbatile has no connection with.',
         ],
       },
       {

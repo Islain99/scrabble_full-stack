@@ -73,7 +73,7 @@ export default function RegisterPage() {
             margin:        0,
             color:         'var(--text-primary)',
           }}>
-            SCRABBLE
+            VERBATILE
           </h1>
           <div className="s-gold-bar" style={{ margin: '10px auto' }} />
           <MonoLabel size="sm" color="var(--text-muted)">{t('register_subtitle')}</MonoLabel>

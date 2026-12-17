@@ -18,7 +18,7 @@ import pytest
 async def test_root(client):
     r = await client.get("/")
     assert r.status_code == 200
-    assert "Scrabble" in r.json()["message"]
+    assert "Verbatile" in r.json()["message"]
 
 
 @pytest.mark.anyio
