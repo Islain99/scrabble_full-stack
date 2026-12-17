@@ -207,8 +207,9 @@ def test_extension_counts_existing_letters(engine, game):
     _play_test_at_center(engine, game)
     ok, msg = engine.play_word(game.game_id, 1, [(7, 11, "S")])
     assert ok, msg
-    # T+E+S+T = 4 (déjà posées, sans bonus) + S sur lettre compte double (7,11) = 2
-    assert game.players[1].score == 6
+    # T+E+S+T = 4 (déjà posées) + S en (7,11), case sans bonus = 1
+    assert BONUS.get((7, 11)) is None
+    assert game.players[1].score == 5
 
 
 def test_cross_word_counts_existing_letter(engine, game):
@@ -216,8 +217,9 @@ def test_cross_word_counts_existing_letter(engine, game):
     _play_test_at_center(engine, game)
     ok, msg = engine.play_word(game.game_id, 1, [(8, 8, "T")])
     assert ok, msg
-    # E (déjà posé) = 1 + T sur lettre compte double (8,8) = 2
-    assert game.players[1].score == 3
+    # E (déjà posé) = 1 + T en (8,8), case sans bonus = 1
+    assert BONUS.get((8, 8)) is None
+    assert game.players[1].score == 2
 
 
 def test_bonus_squares_already_used_do_not_count_again(engine, game):
@@ -228,16 +230,28 @@ def test_bonus_squares_already_used_do_not_count_again(engine, game):
     assert game.players[1].score == 2
 
 
-def test_bonus_map_matches_official_board():
+def test_bonus_map_counts_and_symmetry():
     counts = {}
     for kind in BONUS.values():
         counts[kind] = counts.get(kind, 0) + 1
     assert counts == {"TM": 8, "DM": 17, "TL": 12, "DL": 24}
-    # Plateau symétrique horizontalement, verticalement et en diagonale
+    assert BONUS[(7, 7)] == "DM"
+    # Plateau en « moulinet » : identique après un quart de tour
     for (r, c), kind in BONUS.items():
-        assert BONUS.get((c, r)) == kind
-        assert BONUS.get((14 - r, c)) == kind
-        assert BONUS.get((r, 14 - c)) == kind
+        assert BONUS.get((c, 14 - r)) == kind
+
+
+def test_bonus_map_shares_no_square_with_scrabble_board():
+    """Aucune case bonus (hors centre) à la même position que le plateau Scrabble."""
+    scrabble_squares = {
+        (0, 0), (0, 7), (0, 14), (7, 0), (7, 14), (14, 0), (14, 7), (14, 14),
+        (1, 1), (2, 2), (3, 3), (4, 4), (1, 13), (2, 12), (3, 11), (4, 10),
+        (13, 1), (12, 2), (11, 3), (10, 4), (13, 13), (12, 12), (11, 11), (10, 10),
+        (1, 5), (1, 9), (5, 1), (5, 5), (5, 9), (5, 13), (9, 1), (9, 5), (9, 9), (9, 13), (13, 5), (13, 9),
+        (0, 3), (0, 11), (2, 6), (2, 8), (3, 0), (3, 7), (3, 14), (6, 2), (6, 6), (6, 8), (6, 12), (7, 3),
+        (7, 11), (8, 2), (8, 6), (8, 8), (8, 12), (11, 0), (11, 7), (11, 14), (12, 6), (12, 8), (14, 3), (14, 11),
+    }
+    assert not (set(BONUS) - {(7, 7)}) & scrabble_squares
 
 
 # ── Joker ─────────────────────────────────────────────────────────
@@ -262,8 +276,8 @@ def test_joker_letter_extends_existing_word(engine, game):
     # Bob prolonge TEST → TESTS avec son vrai S : le joker existant compte 0
     ok, msg = engine.play_word(game.game_id, 1, [(7, 11, "S")])
     assert ok, msg
-    # T+E+S+joker(0) = 3 + S sur lettre compte double (7,11) = 2 → 5
-    assert game.players[1].score == 5
+    # T+E+S+joker(0) = 3 + S en (7,11), case sans bonus = 1 → 4
+    assert game.players[1].score == 4
 
 
 def test_joker_requires_joker_in_rack(engine, game):
