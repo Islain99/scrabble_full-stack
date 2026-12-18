@@ -84,7 +84,7 @@ function SyncBadge({ syncing, lastSynced, label }) {
 
 export default function SettingsPage() {
   const {
-    settings, update, reset,
+    settings, update, updateMany, reset,
     TURN_OPTIONS, DIFFICULTY_META,
     syncing, lastSynced, currentUid,
   } = useSettings();
@@ -143,7 +143,18 @@ export default function SettingsPage() {
     toggleRow('showScorePreview', 'row_score_preview'),
     toggleRow('showRemainingTiles', 'row_remaining_tiles'),
     toggleRow('showBonusLabels', 'row_bonus_labels'),
-    toggleRow('animationsEnabled', 'row_animations'),
+    // Animations : complètes, réduites (fondus seulement) ou aucune
+    shown('animationsEnabled') && (
+      <Row key="motion" label={t('row_animations')} desc={t('row_animations_desc')}>
+        <Managed locked={isLocked('animationsEnabled')}>
+          <ChipGroup
+            options={['full', 'reduced', 'none'].map(v => ({ value: v, label: t(`motion_${v}`) }))}
+            value={settings.animationsEnabled === false ? 'none' : (settings.motionLevel ?? 'full')}
+            onChange={v => updateMany({ motionLevel: v, animationsEnabled: v !== 'none' })}
+          />
+        </Managed>
+      </Row>
+    ),
   ].filter(Boolean);
   const behaviorRows = [
     toggleRow('autoSortRack', 'row_auto_sort'),

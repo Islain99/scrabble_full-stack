@@ -3,6 +3,7 @@ import React from 'react';
 import PropTypes from 'prop-types';
 import { useTutorialRef } from '../context/TutorialContext';
 import { useLanguage } from '../context/LanguageContext';
+import { CountUp } from './ui/Motion';
 
 // compact : version resserrée (écran de jeu ordinateur / tablette, où tout doit tenir sans défilement)
 const ScorePanel = ({ players, currentPlayerId, localUserId = null, compact = false }) => {
@@ -58,7 +59,7 @@ const ScorePanel = ({ players, currentPlayerId, localUserId = null, compact = fa
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <span style={{ fontFamily: "'DM Mono', monospace", fontSize: compact ? '1.3rem' : '1.6rem', fontWeight: 500, color: isActive ? 'var(--gold)' : 'var(--text-muted)', letterSpacing: '-0.02em' }}>
-                  {player.score}
+                  <CountUp value={player.score} />
                 </span>
                 <span style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.65rem', color: isActive ? 'var(--border-gold-dk)' : 'var(--text-muted)', display: 'block', textAlign: 'right', letterSpacing: '0.05em' }}>
                   {t('common_pts')}

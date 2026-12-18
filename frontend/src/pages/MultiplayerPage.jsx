@@ -500,6 +500,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
               onCellPress={handleCellPress}
               canPress={!!selectedRackTile && isMyTurn}
               highlight={lastMove}
+              myTurn={isMyTurn}
             />
           }
           status={
@@ -610,6 +611,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
               onCellPress={handleCellPress}
               canPress={!!selectedRackTile && isMyTurn && !showSwapPanel}
               highlight={lastMove}
+              myTurn={isMyTurn}
             />
           </div>
           <div className="dg-rack">
