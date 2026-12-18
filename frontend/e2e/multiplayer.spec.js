@@ -32,16 +32,17 @@ test('deux joueurs se retrouvent dans une salle et se passent la main', async ({
 
     // La partie démarre des deux côtés : un seul des deux a la main
     // (deux navigateurs : on compte, `locator.or` ne marche que dans une même page)
-    const turnA = a.getByText('À vous de jouer');
-    const turnB = b.getByText('À vous de jouer');
+    // Texte exact : le bandeau animé « À vous de jouer ! » du plateau reprend la phrase
+    const turnA = a.getByText('À vous de jouer', { exact: true });
+    const turnB = b.getByText('À vous de jouer', { exact: true });
     await expect.poll(async () => (await turnA.count()) + (await turnB.count()), { timeout: 30_000 }).toBe(1);
 
     const [first, second] = (await turnA.count()) ? [a, b] : [b, a];
 
     // Le premier joueur passe : la main arrive chez l'autre, en temps réel
     await first.getByRole('button', { name: /Passer/ }).click();
-    await expect(second.getByText('À vous de jouer')).toBeVisible({ timeout: 20_000 });
-    await expect(first.getByText('À vous de jouer')).toHaveCount(0);
+    await expect(second.getByText('À vous de jouer', { exact: true })).toBeVisible({ timeout: 20_000 });
+    await expect(first.getByText('À vous de jouer', { exact: true })).toHaveCount(0);
   } finally {
     await host.close();
     await guest.close();
