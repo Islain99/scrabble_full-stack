@@ -34,7 +34,7 @@ export default defineConfig({
       // Enregistrement manuel dans src/pwa.js (désactivé dans l'app Capacitor)
       injectRegister: false,
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.png', 'icons/apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'favicon.png', 'icons/apple-touch-icon.png'],
       manifest: {
         id: '/',
         name: 'Verbatile',
@@ -42,8 +42,8 @@ export default defineConfig({
         description: 'Le jeu de lettres bilingue, en solo contre l\'IA ou en multijoueur.',
         lang: 'fr',
         dir: 'ltr',
-        theme_color: '#F5EDD6',
-        background_color: '#F5EDD6',
+        theme_color: '#4A1F3D',
+        background_color: '#F6F1E7',
         display: 'standalone',
         orientation: 'portrait',
         start_url: '/',

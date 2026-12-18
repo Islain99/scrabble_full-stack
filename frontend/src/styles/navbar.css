@@ -18,7 +18,7 @@
 }
 
 /* ── Logo ── */
-.app-nav-brand { display: flex; align-items: baseline; align-self: center; gap: 8px; text-decoration: none; }
+.app-nav-brand { display: flex; align-items: center; align-self: center; gap: 8px; text-decoration: none; }
 .app-nav-wordmark {
   font-family: 'Playfair Display', Georgia, serif; font-size: 1.6rem; font-weight: 900;
   letter-spacing: -0.04em; color: var(--text-primary); line-height: 1;

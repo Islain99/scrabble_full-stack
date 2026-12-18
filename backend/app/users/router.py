@@ -160,7 +160,7 @@ class PreferencesResponse(BaseModel):
 # et sur les blocs de frontend/src/styles/palettes.css.
 THEME_MODES = {"light", "dark", "system"}
 COLOR_PALETTES = {
-    "vintage", "classique", "ocean", "bordeaux", "ardoise",
+    "verbatile", "vintage", "classique", "ocean", "bordeaux", "ardoise",
     "lavande", "foret", "terracotta", "tournesol", "contraste",
 }
 

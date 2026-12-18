@@ -31,6 +31,7 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useEconomy } from '../context/EconomyContext';
 import { getHint } from '../api/economyService';
 import { choosable } from '../utils/appConfig';
+import { BrandMark } from '../components/ui/BrandLogo';
 
 // ── Pause ─────────────────────────────────────────────────────────
 
@@ -262,9 +263,7 @@ export default function GamePage() {
           <div style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.6rem', color: 'var(--text-muted)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '6px',}}>
             {t('start_edition')}
           </div>
-          <h1 style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: 'clamp(2.5rem, 6vw, 4rem)', fontWeight: 900, color: 'var(--text-primary)', letterSpacing: '-0.04em', margin: '0 0 4px',}}>
-            VERBATILE
-          </h1>
+          <h1 className="brand-masthead" aria-label="Verbatile"><BrandMark size={72} /><span className="brand-wordmark" aria-hidden="true">verbatile</span></h1>
           <div style={{ height: '3px', background: 'var(--gold)', margin: '8px auto 12px', width: '60px',}} />
           <p style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: '2rem',}}>
             {t('start_subtitle')}

@@ -1,7 +1,7 @@
 // src/context/ThemeContext.jsx
 // Deux réglages indépendants :
 //   • le MODE    (light / dark / system)  → attribut data-theme sur <html>
-//   • la PALETTE (vintage, classique, …)  → attribut data-palette sur <html>
+//   • la PALETTE (verbatile, vintage, classique, …)  → attribut data-palette sur <html>
 // Chaque palette existe en clair et en sombre (voir styles/palettes.css).
 //
 // Persistance :
@@ -37,7 +37,7 @@ const THEMES = ['light', 'dark', 'system'];
  * Doit rester aligné sur COLOR_PALETTES (backend/app/users/router.py).
  */
 const PALETTES = [
-  'vintage', 'classique', 'ocean', 'bordeaux', 'ardoise',
+  'verbatile', 'vintage', 'classique', 'ocean', 'bordeaux', 'ardoise',
   'lavande', 'foret', 'terracotta', 'tournesol', 'contraste',
 ];
 const DEFAULT_PALETTE = PALETTES[0];

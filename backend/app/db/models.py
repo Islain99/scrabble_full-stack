@@ -30,7 +30,7 @@ DEFAULT_PREFERENCES: dict = {
     "pushTurn":           True,
     # Apparence : None = jamais choisi (le client garde son choix local et l'envoie)
     "themeMode":          None,   # light | dark | system
-    "colorPalette":       None,   # vintage, classique, ocean… (voir users/router.py)
+    "colorPalette":       None,   # verbatile, vintage, classique… (voir users/router.py)
 }
 
 

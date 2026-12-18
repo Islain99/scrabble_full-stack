@@ -1,0 +1,24 @@
+/* ═══════════════════════════════════════════════════════════════
+   MARQUE VERBATILE — logo (components/ui/BrandLogo.jsx)
+   Couleurs fixes de la marque, quelle que soit la palette choisie :
+   aubergine #4A1F3D, moutarde #E0AE2E, crème #F6F1E7.
+   En mode sombre, un liseré moutarde détache le losange du fond.
+   ═══════════════════════════════════════════════════════════════ */
+.brand-logo { display: inline-flex; align-items: center; gap: 0.45em; line-height: 1; }
+.brand-mark { flex: none; display: block; overflow: visible; }
+.brand-mark-bg   { fill: #4A1F3D; }
+.brand-mark-v    { fill: #F6F1E7; }
+.brand-mark-four { fill: #E0AE2E; }
+[data-theme="dark"] .brand-mark-bg { stroke: #E0AE2E; stroke-width: 3; }
+.brand-wordmark {
+  font-family: 'Fraunces', 'Playfair Display', Georgia, serif;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* Logo empilé des écrans d'accueil, de connexion et d'inscription */
+.brand-masthead {
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  margin: 0; font-size: clamp(2.4rem, 6vw, 3.2rem); line-height: 1;
+}

@@ -1,6 +1,6 @@
 {
   "appId": "com.islain.scrabble",
-  "appName": "Scrabble",
+  "appName": "Verbatile",
   "webDir": "dist",
   "android": {
     "allowMixedContent": false
@@ -11,7 +11,7 @@
   "plugins": {
     "SplashScreen": {
       "launchAutoHide": true,
-      "backgroundColor": "#2D5A27",
+      "backgroundColor": "#F6F1E7",
       "showSpinner": false
     }
   }

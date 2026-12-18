@@ -1,8 +1,11 @@
 /* ═══════════════════════════════════════════════════════════════
    PALETTES DE COULEURS
    ───────────────────────────────────────────────────────────────
+   La palette « verbatile » (aubergine, moutarde et crème) est celle
+   de la marque et la palette par défaut des joueurs.
    La palette « vintage » (crème & tabac) est celle d'index.css :
-   elle s'applique par défaut et n'a pas de bloc ici.
+   elle sert de base quand aucune palette n'est appliquée et n'a pas
+   de bloc ici.
 
    Chaque autre palette redéfinit TOUTES les variables, en clair et
    en sombre. Les sélecteurs ne visent pas que <html> : n'importe quel
@@ -12,6 +15,160 @@
    Ajouter une palette : copier un bloc clair + sombre, changer le
    nom, puis l'ajouter à PALETTES dans context/ThemeContext.jsx.
    ═══════════════════════════════════════════════════════════════ */
+
+/* ── Verbatile — aubergine, moutarde et crème (palette de la marque, par défaut) · clair */
+[data-palette="verbatile"][data-theme="light"] {
+  /* Surfaces */
+  --bg-page:             #F6F1E7;
+  --bg-page-alt:         #EDE5D6;
+  --bg-card:             #FBF8F2;
+  --bg-card-alt:         #F1EADF;
+  --bg-input:            #F1EADF;
+  --bg-invert:           #2B1024;
+  --bg-invert-alt:       #4A1F3D;
+  /* Textes */
+  --text-primary:        #241520;
+  --text-secondary:      #4A3A45;
+  --text-muted:          #6E5E68;
+  --text-invert:         #F6F1E7;
+  --text-invert-muted:   #E0AE2E;
+  /* Bordures */
+  --border-primary:      #2B1024;
+  --border-muted:        #DCD1C2;
+  --border-gold:         #E0AE2E;
+  --border-gold-dk:      #9A7212;
+  /* Accents (--olive = action principale : aubergine de la marque) */
+  --tobacco:             #6B3A5E;
+  --tobacco-dk:          #4A1F3D;
+  --olive:               #4A1F3D;
+  --olive-dk:            #2B1024;
+  --brick:               #A33A2E;
+  --blue:                #2F4C8A;
+  --blue-lt:             #5A78B5;
+  --gold:                #E0AE2E;
+  --gold-dk:             #9A7212;
+  --muted:               #6E5E68;
+  /* Tuiles */
+  --tile-bg:             #F7E7C1;
+  --tile-border:         #D9B45A;
+  --tile-shadow:         #8F6A1C;
+  --tile-text:           #2B1024;
+  --tile-score:          #6E4E12;
+  --tile-temp-bg:        #D8ECC4;
+  --tile-temp-border:    #5E9E3A;
+  --tile-temp-shadow:    #3C6E22;
+  --tile-temp-text:      #234A12;
+  --tile-sel-bg:         #F2CF73;
+  --tile-sel-border:     #4A1F3D;
+  --tile-sel-shadow:     #2B1024;
+  --tile-joker-bg:       #EEE7DB;
+  --tile-joker-border:   #B9AC97;
+  /* Chevalet */
+  --rack-bg:             linear-gradient(180deg,#5E2A4E 0%,#4A1F3D 60%,#3A1730 100%);
+  --rack-border:         #2B1024;
+  --rack-shadow:         #1A0915;
+  --rack-label-bg:       #E0AE2E;
+  --rack-label-text:     #2B1024;
+  /* Plateau */
+  --board-bg:            linear-gradient(135deg,#EFE6D4 0%,#F4ECDD 50%,#EADFCB 100%);
+  --board-border:        #4A1F3D;
+  --board-shadow:        #2B1024;
+  --board-grid-bg:       #D8CCB6;
+  --board-cell-empty:    rgba(250,246,238,0.9);
+  --board-cell-hover:    rgba(224,174,46,0.45);
+  --board-rivet:         #E0AE2E;
+  /* Cases bonus : mot triple aubergine, mot double moutarde, lettres en vert sapin et sauge */
+  --bonus-tm:            #4A1F3D;
+  --bonus-tm-text:       #F6E9F1;
+  --bonus-dm:            #E0AE2E;
+  --bonus-dm-text:       #2B1C05;
+  --bonus-tl:            #1F6E5B;
+  --bonus-tl-text:       #E8F7F1;
+  --bonus-dl:            #A8D2B6;
+  --bonus-dl-text:       #12392B;
+  --bonus-start:         #4A1F3D;
+  --bonus-start-text:    #E0AE2E;
+  /* Ombres & grille */
+  --shadow-card:         #4A1F3D;
+  --bg-grid-line:        rgba(74,31,61,0.05);
+}
+
+/* ── Verbatile — aubergine, moutarde et crème (palette de la marque, par défaut) · sombre */
+[data-palette="verbatile"][data-theme="dark"] {
+  /* Surfaces */
+  --bg-page:             #1A1218;
+  --bg-page-alt:         #22171F;
+  --bg-card:             #251A22;
+  --bg-card-alt:         #2F222C;
+  --bg-input:            #2F222C;
+  --bg-invert:           #F6F1E7;
+  --bg-invert-alt:       #E0AE2E;
+  /* Textes */
+  --text-primary:        #F1E8EE;
+  --text-secondary:      #D2C3CD;
+  --text-muted:          #A2909C;
+  --text-invert:         #1A1218;
+  --text-invert-muted:   #6E4E12;
+  /* Bordures */
+  --border-primary:      #E0AE2E;
+  --border-muted:        #3D2E39;
+  --border-gold:         #B88E22;
+  --border-gold-dk:      #7A5C14;
+  /* Accents */
+  --tobacco:             #E0AE2E;
+  --tobacco-dk:          #B88E22;
+  --olive:               #D7A3C8;
+  --olive-dk:            #B582A8;
+  --brick:               #E06A5C;
+  --blue:                #6E8FD0;
+  --blue-lt:             #93AEE0;
+  --gold:                #E0AE2E;
+  --gold-dk:             #9A7212;
+  --muted:               #A2909C;
+  /* Tuiles */
+  --tile-bg:             #3A2A12;
+  --tile-border:         #9A7212;
+  --tile-shadow:         #140C02;
+  --tile-text:           #F3DFA8;
+  --tile-score:          #C9A04A;
+  --tile-temp-bg:        #1E3324;
+  --tile-temp-border:    #4E8264;
+  --tile-temp-shadow:    #0F1F14;
+  --tile-temp-text:      #A8DDB8;
+  --tile-sel-bg:         #4F2A45;
+  --tile-sel-border:     #E0AE2E;
+  --tile-sel-shadow:     #1A0915;
+  --tile-joker-bg:       #2F262C;
+  --tile-joker-border:   #6E6068;
+  /* Chevalet */
+  --rack-bg:             linear-gradient(180deg,#3A1730 0%,#2B1024 60%,#200B1A 100%);
+  --rack-border:         #4A1F3D;
+  --rack-shadow:         #0A0408;
+  --rack-label-bg:       #E0AE2E;
+  --rack-label-text:     #2B1024;
+  /* Plateau */
+  --board-bg:            linear-gradient(135deg,#2A1D26 0%,#30222C 50%,#271A23 100%);
+  --board-border:        #6B3A5E;
+  --board-shadow:        #0A0408;
+  --board-grid-bg:       #1E141B;
+  --board-cell-empty:    rgba(52,38,48,0.85);
+  --board-cell-hover:    rgba(224,174,46,0.35);
+  --board-rivet:         #B88E22;
+  /* Cases bonus */
+  --bonus-tm:            #6B3A5E;
+  --bonus-tm-text:       #F6E1EE;
+  --bonus-dm:            #B88E22;
+  --bonus-dm-text:       #1E1404;
+  --bonus-tl:            #1B5A4B;
+  --bonus-tl-text:       #D5F0E6;
+  --bonus-dl:            #3F6E55;
+  --bonus-dl-text:       #F1FAF5;
+  --bonus-start:         #E0AE2E;
+  --bonus-start-text:    #2B1024;
+  /* Ombres & grille */
+  --shadow-card:         #000000;
+  --bg-grid-line:        rgba(224,174,46,0.04);
+}
 
 /* ── Classique — plateau beige traditionnel, cases rouges, roses et bleues · clair */
 [data-palette="classique"][data-theme="light"] {
