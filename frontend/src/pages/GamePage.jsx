@@ -9,6 +9,7 @@ import Board       from '../components/Board';
 import TileRack    from '../components/TileRack';
 import ScorePanel  from '../components/ScorePanel';
 import RetroButton from '../components/ui/RetroButton';
+import { ConfirmDialog } from '../components/ui/Modal';
 import { useToast } from '../hooks/useToast';
 import { Toast }   from '../components/Toast';
 import { useTutorialContext, useTutorialRef } from '../context/TutorialContext';
@@ -211,6 +212,7 @@ export default function GamePage() {
   // quand le plateau change (coup joué, tour de l'IA) ou en mode échange.
   const [rackSelection, setRackSelection] = React.useState(null); // { index, state }
   const [showHistory, setShowHistory] = React.useState(false);
+  const [askPlay, setAskPlay] = React.useState(false);   // confirmation avant de valider (réglage)
   const closeHistory = React.useCallback(() => setShowHistory(false), []);
   const selectedRackIndex =
     rackSelection && rackSelection.state === game.gameState && !game.isSwapMode
@@ -261,7 +263,7 @@ export default function GamePage() {
     return (
       <div className="screen-center" style={{ minHeight: '100vh', background: 'var(--bg-page)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden',}}>
         <FloatingDiamonds />
-        <div className="screen-card fx-pop" style={{ position: 'relative', zIndex: 1, background: 'var(--bg-card)', border: '3px solid var(--border-primary)', borderRadius: '3px', padding: '3rem 2.5rem', maxWidth: '480px', width: '100%', boxShadow: '8px 8px 0 var(--shadow-card)', textAlign: 'center',}}>
+        <div className="screen-card fx-pop" style={{ position: 'relative', zIndex: 1, background: 'var(--bg-card)', border: '1px solid var(--border-muted)', borderRadius: '22px', padding: '3rem 2.5rem', maxWidth: '480px', width: '100%', boxShadow: 'var(--shadow-soft)', textAlign: 'center',}}>
           <div style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.6rem', color: 'var(--text-muted)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '6px',}}>
             {t('start_edition')}
           </div>
@@ -369,7 +371,7 @@ export default function GamePage() {
 
     return (
       <div className="screen-center" style={{ minHeight: 'calc(100vh - 60px)', background: 'var(--bg-page)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem',}}>
-        <div className="screen-card fx-pop" style={{ position: 'relative', background:   'var(--bg-card)', border: '3px solid var(--border-primary)', borderRadius: '3px', padding:      '3rem', maxWidth:     '480px', width:        '100%', boxShadow:    '8px 8px 0 var(--shadow-card)', textAlign:    'center',}}>
+        <div className="screen-card fx-pop" style={{ position: 'relative', background:   'var(--bg-card)', border: '1px solid var(--border-muted)', borderRadius: '22px', padding:      '3rem', maxWidth:     '480px', width:        '100%', boxShadow:    'var(--shadow-soft)', textAlign:    'center',}}>
           {won && <div className="fx-end-burst" aria-hidden="true"><ConfettiBurst x="0" y="0" count={28} spread={170} /></div>}
           <div className="fx-pop" style={{ fontSize: '3rem', marginBottom: '12px', animationDelay: '.2s' }}>
             {won ? '🏆' : draw ? '🤝' : '🎩'}
@@ -410,12 +412,22 @@ export default function GamePage() {
   // Valider le coup (avec confirmation si l'option est activée)
   const handleValidate = async () => {
     if (settings.confirmValidation && game.placements.length > 0) {
-      const n = game.placements.length;
-      const tile = tp('game_tile', game.placements.length);
-      if (!window.confirm(`${t('game_confirm_play')} (${n} ${tile}) ?`)) return;
+      setAskPlay(true);
+      return;
     }
     await game.handleValidateWord();
   };
+  const playConfirm = askPlay && (
+    <ConfirmDialog
+      icon="✓"
+      title={`${t('game_confirm_play')} ?`}
+      text={tp('game_tile', game.placements.length)}
+      cancelLabel={t('btn_cancel')}
+      confirmLabel={t('btn_validate')}
+      onCancel={() => setAskPlay(false)}
+      onConfirm={() => { setAskPlay(false); game.handleValidateWord(); }}
+    />
+  );
 
   // ── Écran de jeu : téléphone (portrait ou paysage) ────────────
   if (isMobile) {
@@ -436,6 +448,8 @@ export default function GamePage() {
       <>
         <Toast toasts={toasts} onDismiss={dismissToast} />
         <JokerPicker open={!!game.pendingJoker} onPick={game.chooseJokerLetter} onCancel={game.cancelJoker} />
+      {playConfirm}
+        {playConfirm}
         <TutorialOverlay t={t} />
 
         <MobileGameLayout
@@ -564,6 +578,7 @@ export default function GamePage() {
 
       <Toast toasts={toasts} onDismiss={dismissToast} />
       <JokerPicker open={!!game.pendingJoker} onPick={game.chooseJokerLetter} onCancel={game.cancelJoker} />
+      {playConfirm}
       <TutorialOverlay t={t} />
 
       <div className="dg-main">

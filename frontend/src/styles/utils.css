@@ -171,8 +171,8 @@
   width:          100%;
   background:     var(--bg-input);
   color:          var(--text-primary);
-  border:         2px solid var(--border-primary);
-  border-radius:  2px;
+  border:         1.5px solid var(--border-muted);
+  border-radius:  12px;
   padding:        10px 14px;
   font-family:    'Libre Baskerville', serif;
   font-size:      0.95rem;
@@ -190,15 +190,7 @@
    SPINNER / LOADER
    ═══════════════════════════════════════════════════════════════ */
 
-.s-spinner {
-  width:        10px;
-  height:       10px;
-  border:       2px solid var(--gold);
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation:    spin 0.8s linear infinite;
-  flex-shrink:  0;
-}
+.s-spinner { /* losange qui bascule : styles/modern.css */ }
 
 /* ═══════════════════════════════════════════════════════════════
    BADGES & PASTILLES

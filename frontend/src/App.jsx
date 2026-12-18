@@ -50,6 +50,7 @@ import './styles/game.css';
 import './styles/payments.css';
 import './styles/account.css';
 import './styles/motion.css';
+import './styles/modern.css';
 import { MotionSync } from './hooks/useMotion';
 import { BrandLoader } from './components/ui/BrandLogo';
 import { listenPushClicks } from './utils/push';

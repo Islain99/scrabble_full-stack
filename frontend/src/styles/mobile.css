@@ -296,13 +296,7 @@ html.mg-lock .toast-stack {
   font-weight: 900;
   color: var(--gold-dk, var(--gold));
 }
-.mg-status-spinner {
-  width: 10px; height: 10px;
-  border: 2px solid var(--gold);
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
+.mg-status-spinner { /* losange qui bascule : styles/modern.css */ }
 
 /* ── Chevalet + actions (le « dock ») ─────────────────────────────── */
 

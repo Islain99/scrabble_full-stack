@@ -1,11 +1,12 @@
 // src/components/Toast.jsx
 import React, { useEffect, useState } from 'react';
 
+// Style : styles/modern.css (.vb-toast) ; la pastille prend la couleur du type
 const TOAST_STYLES = {
-  error:   { border: 'var(--brick)',  bg: 'var(--bg-card)', icon: '⚠️', duration: 6000 },
-  success: { border: 'var(--olive)',  bg: 'var(--bg-card)', icon: '✓',  duration: 3500 },
-  info:    { border: 'var(--gold)',   bg: 'var(--bg-card)', icon: '🤖', duration: 4000 },
-  warn:    { border: 'var(--tobacco)',bg: 'var(--bg-card)', icon: '⏱',  duration: 4000 },
+  error:   { accent: 'var(--brick)',   icon: '!', duration: 6000 },
+  success: { accent: 'var(--olive)',   icon: '✓', duration: 3500 },
+  info:    { accent: 'var(--gold-dk)', icon: 'i', duration: 4000 },
+  warn:    { accent: 'var(--tobacco)', icon: '⏱', duration: 4000 },
 };
 
 export function Toast({ toasts, onDismiss }) {
@@ -23,12 +24,10 @@ export function Toast({ toasts, onDismiss }) {
 }
 
 function ToastItem({ toast, onDismiss }) {
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useState(true);   // entrée : animation CSS (.vb-toast)
   const style = TOAST_STYLES[toast.type] || TOAST_STYLES.info;
 
   useEffect(() => {
-    // Fade in
-    requestAnimationFrame(() => setVisible(true));
     // Auto-dismiss
     const t = setTimeout(() => {
       setVisible(false);
@@ -39,31 +38,15 @@ function ToastItem({ toast, onDismiss }) {
 
   return (
     <div
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      className="vb-toast"
+      data-leaving={visible ? undefined : ''}
       onClick={() => { setVisible(false); setTimeout(() => onDismiss(toast.id), 300); }}
-      style={{
-        pointerEvents: 'auto',
-        cursor: 'pointer',
-        background: style.bg,
-        border: `2px solid ${style.border}`,
-        borderRadius: '3px',
-        padding: '10px 16px',
-        boxShadow: `4px 4px 0 ${style.border}`,
-        fontFamily: "'DM Mono', monospace",
-        fontSize: '0.82rem',
-        color: 'var(--text-primary)',
-        display: 'flex',
-        alignItems: 'center',
-        gap: '10px',
-        maxWidth: '420px',
-        width: 'max-content',
-        opacity: visible ? 1 : 0,
-        transform: visible ? 'translateY(0)' : 'translateY(12px)',
-        transition: 'opacity 0.25s ease, transform 0.25s ease',
-      }}
+      style={{ '--toast-accent': style.accent }}
     >
-      <span style={{ fontSize: '1rem', flexShrink: 0 }}>{style.icon}</span>
+      <span className="vb-toast-icon" aria-hidden="true">{style.icon}</span>
       <span style={{ flex: 1 }}>{toast.message}</span>
-      <span style={{ opacity: 0.4, fontSize: '0.65rem', flexShrink: 0 }}>✕</span>
+      <span className="vb-toast-close" aria-hidden="true">✕</span>
     </div>
   );
 }
