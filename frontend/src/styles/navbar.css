@@ -13,7 +13,7 @@
   display: grid; grid-template-columns: auto 1fr auto; align-items: stretch; gap: 24px;
   padding: 0 24px;
   background: var(--bg-card);
-  border-bottom: 3px solid var(--border-primary);
+  border-bottom: 1px solid var(--border-muted);
   transition: background 0.25s, border-color 0.25s;
 }
 
@@ -45,10 +45,10 @@
 /* ── Zone droite ── */
 .app-nav-actions { display: flex; align-items: center; gap: 12px; }
 .app-nav-cta {
-  padding: 7px 14px; border-radius: 2px; text-decoration: none; white-space: nowrap;
+  padding: 7px 14px; border-radius: 10px; text-decoration: none; white-space: nowrap;
   font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.86rem; font-weight: 700;
   color: var(--text-invert); background: var(--olive); border: 2px solid var(--olive-dk);
-  box-shadow: 2px 2px 0 var(--olive-dk);
+  box-shadow: 0 2px 0 var(--olive-dk);
 }
 
 /* ── Menu du compte ── */
@@ -76,8 +76,8 @@
 .acct-menu {
   position: absolute; top: calc(100% + 10px); right: 0; z-index: 120; width: 290px;
   display: flex; flex-direction: column;
-  background: var(--bg-card); border: 2px solid var(--border-primary); border-radius: 3px;
-  box-shadow: 5px 5px 0 var(--shadow-card);
+  background: var(--bg-card); border: 1px solid var(--border-muted); border-radius: 16px; overflow: hidden;
+  box-shadow: var(--shadow-soft); animation: vbDropIn .22s var(--ease-out, ease-out) both;
 }
 .acct-head { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--border-muted); }
 .acct-head-name {
@@ -94,7 +94,7 @@
 .acct-link[aria-current="page"] { box-shadow: inset 3px 0 0 var(--gold); font-weight: 700; }
 .acct-section { display: flex; flex-direction: column; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--border-muted); }
 .acct-label { font-family: 'DM Mono', monospace; font-size: 0.66rem; color: var(--text-muted); }
-.acct-seg { display: flex; border: 1.5px solid var(--border-muted); border-radius: 2px; overflow: hidden; }
+.acct-seg { display: flex; border: 1.5px solid var(--border-muted); border-radius: 10px; overflow: hidden; }
 .acct-seg-btn {
   flex: 1; padding: 6px 4px; cursor: pointer; border: 0; background: transparent;
   font-family: 'DM Mono', monospace; font-size: 0.68rem; color: var(--text-muted); white-space: nowrap;
@@ -103,7 +103,7 @@
 .acct-seg-btn[aria-checked="true"] { background: var(--bg-invert); color: var(--text-invert); }
 .acct-seg-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 .acct-logout {
-  margin: 10px 16px 14px; padding: 8px; cursor: pointer; border-radius: 2px;
+  margin: 10px 16px 14px; padding: 8px; cursor: pointer; border-radius: 10px;
   background: transparent; border: 1.5px solid var(--brick); color: var(--brick);
   font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.86rem;
 }

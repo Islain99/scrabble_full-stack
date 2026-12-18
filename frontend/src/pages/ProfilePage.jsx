@@ -36,7 +36,7 @@ const inputStyle = {
   color:        'var(--text-primary)',
   background:   'var(--bg-input)',
   border:       '2px solid var(--border-primary)',
-  borderRadius: '2px',
+  borderRadius: '10px',
   padding:      '8px 12px',
   outline:      'none',
   boxSizing:    'border-box',
@@ -387,7 +387,7 @@ export default function ProfilePage() {
         {/* ── Onglets ───────────────────────────────────────── */}
         <div style={{
           display:      'flex',
-          borderBottom: '3px solid var(--border-primary)',
+          borderBottom: '1px solid var(--border-muted)',
           marginBottom: '20px',
         }}>
           {TABS.map(tab => (

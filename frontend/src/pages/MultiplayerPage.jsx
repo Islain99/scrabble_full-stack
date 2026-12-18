@@ -132,7 +132,7 @@ function LobbyScreen({ onCreateRoom, onJoinRoom, isLoading, initialCode = null }
               padding: '0.5rem 0.75rem',
               fontFamily: "'DM Mono', monospace", fontSize: '1rem', letterSpacing: '0.15em', textAlign: 'center',
               background: 'var(--bg-page)', border: '2px solid var(--border-primary)',
-              borderRadius: '4px', color: 'var(--text-primary)', outline: 'none',
+              borderRadius: '10px', color: 'var(--text-primary)', outline: 'none',
             }}
           />
           <RetroButton variant="default" onClick={handleJoin} disabled={!code.trim() || joining} style={{ width: '100%' }}>
@@ -244,7 +244,7 @@ function ClaimBanner({ name, idleMs, onClaim, busy, compact = false }) {
     <div style={{
       display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap',
       padding: compact ? '6px 10px' : '0.6rem 1rem',
-      background: 'var(--bg-card)', border: '2px solid var(--tobacco)', borderRadius: '4px',
+      background: 'var(--bg-card)', border: '2px solid var(--tobacco)', borderRadius: '10px',
     }}>
       <MonoLabel size={compact ? 'xs' : 'sm'} color="var(--text-primary)">
         {t('mp_idle_claimable', { name, time: formatIdle(idleMs, language) })}

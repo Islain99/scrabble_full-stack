@@ -417,9 +417,9 @@ export default function TutorialOverlay({ t }) {
           transform:  [bubbleStyle.transform ?? '', `translateY(${visible ? 0 : 12}px)`].filter(Boolean).join(' '),
           transition: 'opacity 0.3s ease, transform 0.3s ease',
           background: 'var(--bg-card, #FAF3E0)',
-          border:     '3px solid var(--border-primary, #1E1A12)',
-          borderRadius: '4px',
-          boxShadow:  '6px 6px 0 var(--border-primary, #1E1A12)',
+          border:     '1px solid var(--border-muted, #DCD1C2)',
+          borderRadius: '20px',
+          boxShadow:  'var(--shadow-soft)',
           padding:    '24px',
           outline:    'none',
         }}
@@ -443,7 +443,7 @@ export default function TutorialOverlay({ t }) {
           {isConditional && (
             <span style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.55rem', letterSpacing: '0.1em',
               textTransform: 'uppercase', color: 'var(--olive, #4A5E2A)',
-              background: 'rgba(74,94,42,0.12)', border: '1px solid var(--olive)', borderRadius: '2px',
+              background: 'rgba(74,94,42,0.12)', border: '1px solid var(--olive)', borderRadius: '10px',
               padding: '2px 8px', animation: 'tutoPulse 1.8s ease-in-out infinite' }}>
               {t('tuto_action_required')}
             </span>
@@ -482,7 +482,7 @@ export default function TutorialOverlay({ t }) {
           <div role="note" aria-label={t('tuto_hint_label')}
             style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.72rem',
               color: 'var(--olive, #4A5E2A)', background: 'rgba(74,94,42,0.08)',
-              border: '1.5px dashed var(--olive)', borderRadius: '2px',
+              border: '1.5px dashed var(--olive)', borderRadius: '10px',
               padding: '8px 12px', marginBottom: '16px', lineHeight: 1.5 }}>
             👆 {current.hint}
           </div>
@@ -502,8 +502,8 @@ export default function TutorialOverlay({ t }) {
               style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.72rem', fontWeight: 500,
                 letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-primary)',
                 background: 'transparent', border: '2px solid var(--border-primary)',
-                borderRadius: '2px', cursor: 'pointer', padding: '8px 14px',
-                boxShadow: '3px 3px 0 var(--border-primary)' }}>
+                borderRadius: '10px', cursor: 'pointer', padding: '8px 14px',
+                boxShadow: '0 3px 0 var(--border-primary)' }}>
               ← {t('tuto_prev')}
             </button>
           )}
@@ -515,8 +515,8 @@ export default function TutorialOverlay({ t }) {
               style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.72rem', fontWeight: 500,
                 letterSpacing: '0.08em', textTransform: 'uppercase', color: 'var(--text-invert, #FAF3E0)',
                 background: 'var(--olive, #4A5E2A)', border: '2px solid var(--olive-dk, #3D4A20)',
-                borderRadius: '2px', cursor: 'pointer', padding: '8px 16px',
-                boxShadow: '3px 3px 0 var(--olive-dk, #3D4A20)' }}>
+                borderRadius: '10px', cursor: 'pointer', padding: '8px 16px',
+                boxShadow: '0 3px 0 var(--olive-dk, #3D4A20)' }}>
               {step >= total - 1 ? `${t('tuto_finish')} ✓` : `${t('tuto_next')} →`}
             </button>
           )}

@@ -87,7 +87,7 @@ function AbandonModal({ onConfirm, onCancel, t }) {
     >
       <div
         onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--bg-page)', border: '3px solid var(--brick)', borderRadius: '3px', padding: '2rem 2.4rem', maxWidth: '420px', width: '100%', boxShadow: '8px 8px 0 var(--brick)', textAlign: 'center',}}
+        style={{ background: 'var(--bg-page)', border: '3px solid var(--brick)', borderRadius: '10px', padding: '2rem 2.4rem', maxWidth: '420px', width: '100%', boxShadow: '0 18px 40px -18px color-mix(in srgb, var(--brick) 55%, transparent)', textAlign: 'center',}}
       >
         <div style={{ fontSize: '2.5rem', marginBottom: '12px' }}>🏳️</div>
         <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.6rem', fontWeight: 900, color: 'var(--brick)', margin: '0 0 8px', letterSpacing: '-0.02em',}}>
@@ -274,7 +274,7 @@ export default function GamePage() {
           </p>
 
           {/* Difficulté courante */}
-          <div style={{ background: 'var(--bg-page-alt)', border: '1px solid var(--border-muted)', borderRadius: '2px', padding: '12px 16px', marginBottom: '1.5rem', textAlign: 'left',}}>
+          <div style={{ background: 'var(--bg-page-alt)', border: '1px solid var(--border-muted)', borderRadius: '10px', padding: '12px 16px', marginBottom: '1.5rem', textAlign: 'left',}}>
             <div style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.6rem', color: 'var(--text-muted)', letterSpacing: '0.12em', textTransform: 'uppercase', marginBottom: '6px',}}>
               {t('row_difficulty')}
             </div>

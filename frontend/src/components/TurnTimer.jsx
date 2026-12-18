@@ -68,7 +68,7 @@ export default function TurnTimer({ duration, remaining, paused = false }) {
       <div className={isDanger && !paused ? 'timer-danger' : undefined} style={{
         height: '6px',
         background: 'var(--bg-card-alt)',
-        borderRadius: '3px',
+        borderRadius: '10px',
         overflow: 'hidden',
         border: '1px solid var(--border-muted)',
       }}>
@@ -76,7 +76,7 @@ export default function TurnTimer({ duration, remaining, paused = false }) {
           height: '100%',
           width: `${pct}%`,
           background: barColor,
-          borderRadius: '3px',
+          borderRadius: '10px',
           transition: 'width 1s linear, background 0.3s ease',
           boxShadow: isDanger ? `0 0 8px var(--brick)` : 'none',
         }} />

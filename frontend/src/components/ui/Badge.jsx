@@ -18,7 +18,7 @@ export function Badge({ children, variant = 'muted', style = {}, ...props }) {
         letterSpacing: '0.1em',
         textTransform: 'uppercase',
         border:        `1px solid ${c.border}`,
-        borderRadius:  '2px',
+        borderRadius:  '10px',
         padding:       '1px 5px',
         display:       'inline-block',
         color:         c.color,

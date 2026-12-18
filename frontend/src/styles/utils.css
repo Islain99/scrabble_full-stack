@@ -63,24 +63,24 @@
 /* Carte standard rétro — bordure encre + ombre décalée */
 .s-card {
   background:    var(--bg-card);
-  border:        2px solid var(--border-primary);
-  border-radius: 2px;
-  box-shadow:    4px 4px 0 var(--shadow-card);
+  border:        1px solid var(--border-muted);
+  border-radius: 16px;
+  box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-card) 10%, transparent);
 }
 
 .s-card-lg {
   background:    var(--bg-card);
-  border:        3px solid var(--border-primary);
-  border-radius: 3px;
-  box-shadow:    8px 8px 0 var(--shadow-card);
+  border:        1px solid var(--border-muted);
+  border-radius: 10px;
+  box-shadow:    0 18px 40px -18px color-mix(in srgb, var(--shadow-card) 55%, transparent);
 }
 
 /* Carte dorée — pour mises en avant */
 .s-card-gold {
   background:    var(--bg-card);
   border:        2px solid var(--gold);
-  border-radius: 2px;
-  box-shadow:    3px 3px 0 var(--gold);
+  border-radius: 10px;
+  box-shadow:    0 3px 0 var(--gold);
 }
 
 /* En-tête de carte sombre (pattern Section dans SettingsPage) */
@@ -115,7 +115,7 @@
 
 /* En-tête de page standard (h1 + sous-titre + séparateur) */
 .s-page-header {
-  border-bottom: 3px solid var(--border-primary);
+  border-bottom: 1px solid var(--border-muted);
   padding-bottom: 14px;
   margin-bottom:  2rem;
 }
@@ -149,7 +149,7 @@
   text-transform: uppercase;
   background:     transparent;
   border:         1.5px solid var(--border-muted);
-  border-radius:  2px;
+  border-radius:  999px;
   padding:        5px 10px;
   cursor:         pointer;
   color:          var(--text-muted);
@@ -202,7 +202,7 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   border:         1px solid currentColor;
-  border-radius:  2px;
+  border-radius:  10px;
   padding:        1px 5px;
   display:        inline-block;
 }
@@ -224,14 +224,14 @@
 
 .s-divider-heavy {
   border: none;
-  border-top: 3px solid var(--border-primary);
+  border-top: 1px solid var(--border-muted);
   margin: 0;
 }
 
 .s-gold-bar {
   height:           4px;
   background:       var(--tobacco);
-  border-radius:    2px;
+  border-radius:    10px;
   width:            180px;
 }
 /* ── Lot A3 : badge d'abonnement à côté d'un pseudo ────────────── */

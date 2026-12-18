@@ -12,14 +12,14 @@ const ScorePanel = ({ players, currentPlayerId, localUserId = null, compact = fa
 
   if (!players || players.length === 0) {
     return (
-      <div style={{ padding: '1.2rem', border: '2px solid var(--tobacco)', borderRadius: '2px', color: 'var(--text-muted)', textAlign: 'center', fontFamily: "'Libre Baskerville', serif", fontStyle: 'italic', fontSize: '1rem' }}>
+      <div style={{ padding: '1.2rem', border: '2px solid var(--tobacco)', borderRadius: '10px', color: 'var(--text-muted)', textAlign: 'center', fontFamily: "'Libre Baskerville', serif", fontStyle: 'italic', fontSize: '1rem' }}>
         {t('sp_empty')}
       </div>
     );
   }
 
   return (
-    <div ref={panelRef} style={{ background: 'var(--bg-card)', border: '2px solid var(--border-primary)', borderRadius: '2px', overflow: 'hidden', boxShadow: '4px 4px 0 var(--shadow-card)', transition: 'background 0.25s, border-color 0.25s' }}>
+    <div ref={panelRef} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-muted)', borderRadius: '18px', overflow: 'hidden', boxShadow: '0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent)', transition: 'background 0.25s, border-color 0.25s' }}>
       {/* Header */}
       <div style={{ background: 'var(--bg-invert)', color: 'var(--text-invert)', padding: compact ? '7px 14px' : '10px 18px', display: 'flex', alignItems: 'baseline', gap: '12px' }}>
         <span style={{ fontFamily: "'Playfair Display', Georgia, serif", fontSize: compact ? '0.95rem' : '1.1rem', fontWeight: 700, letterSpacing: '0.05em', textTransform: 'uppercase' }}>
@@ -43,10 +43,10 @@ const ScorePanel = ({ players, currentPlayerId, localUserId = null, compact = fa
               padding: compact ? '7px 12px' : '12px 14px',
               marginBottom: idx < players.length - 1 ? '6px' : 0,
               background: isActive ? 'var(--bg-invert)' : 'var(--bg-card-alt)',
-              borderRadius: '2px',
+              borderRadius: '10px',
               border: `2px solid ${isActive ? 'var(--gold)' : 'transparent'}`,
               transition: 'all 0.2s',
-              boxShadow: isActive ? '3px 3px 0 var(--tobacco)' : 'none',
+              boxShadow: isActive ? '0 3px 0 var(--tobacco)' : 'none',
             }}>
               <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: isActive ? 'var(--gold)' : 'var(--text-muted)', marginRight: '12px', flexShrink: 0, boxShadow: isActive ? '0 0 8px var(--gold)' : 'none' }} />
               <div style={{ flex: 1, minWidth: 0 }}>

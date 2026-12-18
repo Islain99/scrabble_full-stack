@@ -33,13 +33,13 @@ const ChipGroup = ({ options, value, onChange }) => (
             fontWeight:    500,
             letterSpacing: '0.06em',
             padding:       '6px 14px',
-            borderRadius:  '2px',
+            borderRadius:  '10px',
             border:        `2px solid ${active ? 'var(--border-primary)' : 'var(--border-muted)'}`,
             background:    active ? 'var(--bg-invert)' : 'transparent',
             color:         active ? 'var(--text-invert)' : 'var(--text-muted)',
             cursor:        'pointer',
             transition:    'all 0.15s',
-            boxShadow:     active ? '2px 2px 0 var(--border-gold-dk)' : 'none',
+            boxShadow:     active ? '0 2px 0 var(--border-gold-dk)' : 'none',
           }}
         >
           {opt.emoji && <span style={{ marginRight: '5px' }}>{opt.emoji}</span>}
@@ -72,7 +72,7 @@ function SyncBadge({ syncing, lastSynced, label }) {
         lastSynced ? 'var(--olive)'       :
                      'var(--border-muted)'
       }`,
-      borderRadius: '2px',
+      borderRadius: '10px',
     }}>
       {syncing && <Spinner size={10} />}
       <MonoLabel color={lastSynced && !syncing ? 'var(--olive)' : 'var(--text-muted)'}>
@@ -246,12 +246,12 @@ export default function SettingsPage() {
                                   alignItems:   'center',
                                   gap:          '10px',
                                   padding:      '10px 14px',
-                                  borderRadius: '2px',
+                                  borderRadius: '10px',
                                   border:       `2px solid ${active ? 'var(--border-primary)' : 'var(--border-muted)'}`,
                                   background:   active ? 'var(--bg-invert)' : 'transparent',
                                   cursor:       'pointer',
                                   transition:   'all 0.15s',
-                                  boxShadow:    active ? '3px 3px 0 var(--border-gold-dk)' : 'none',
+                                  boxShadow:    active ? '0 3px 0 var(--border-gold-dk)' : 'none',
                                   textAlign:    'left',
                                 }}
                               >
