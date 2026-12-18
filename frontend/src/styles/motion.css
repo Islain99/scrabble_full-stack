@@ -104,7 +104,7 @@
 
 /* ── Boutons : enfoncement à ressort ─────────────────────────── */
 .rb { transition: background .12s, color .12s, transform .18s var(--ease-bounce), box-shadow .18s var(--ease-bounce); }
-.rb:not(:disabled):active { transform: translate(2px, 2px) scale(.98) !important; box-shadow: 1px 1px 0 var(--rb-shadow, currentColor) !important; }
+.rb:not(:disabled):active { transform: translateY(3px) scale(.98) !important; box-shadow: 0 1px 0 var(--rb-shadow, currentColor) !important; }
 
 /* ── Chargement ──────────────────────────────────────────────── */
 .fx-loader { display: inline-flex; align-items: center; justify-content: center; }

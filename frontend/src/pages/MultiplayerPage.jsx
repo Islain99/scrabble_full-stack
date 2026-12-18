@@ -45,7 +45,7 @@ import { useIsMobile } from '../hooks/useViewport';
 import {
   MobileGameLayout, ScoreStrip, MobileRack, ActionButton, PlayButton, MoreMenu, StatusLine,
 } from '../components/mobile/MobileGame';
-import { Card, MonoLabel, RetroButton, Spinner } from '../components/ui';
+import { Card, MonoLabel, RetroButton, Spinner, ConfirmDialog } from '../components/ui';
 
 // ── Code et lien d'invitation ─────────────────────────────────────
 
@@ -214,35 +214,17 @@ function WaitingScreen({ roomId, onCancel, settings = null, hostName = '' }) {
 
 function ResignModal({ opponentName, onConfirm, onCancel, busy }) {
   const { t } = useLanguage();
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onCancel(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onCancel]);
-
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      onClick={onCancel}
-      style={{ position: 'fixed', inset: 0, background: 'rgba(30,26,18,0.75)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '1rem' }}
-    >
-      <div
-        onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--bg-page)', border: '3px solid var(--brick)', borderRadius: '3px', padding: '1.75rem 2rem', maxWidth: '420px', width: '100%', boxShadow: '8px 8px 0 var(--brick)', textAlign: 'center' }}
-      >
-        <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '1.5rem', fontWeight: 900, color: 'var(--brick)', margin: '0 0 8px' }}>
-          {t('mp_resign_title')}
-        </h2>
-        <p style={{ fontFamily: "'Libre Baskerville', serif", fontSize: '0.95rem', color: 'var(--text-secondary)', fontStyle: 'italic', margin: '0 0 20px' }}>
-          {t('mp_resign_desc', { name: opponentName })}
-        </p>
-        <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
-          <RetroButton variant="default" onClick={onCancel}>{t('btn_cancel')}</RetroButton>
-          <RetroButton variant="danger" onClick={onConfirm} disabled={busy}>{t('mp_resign_confirm')}</RetroButton>
-        </div>
-      </div>
-    </div>
+    <ConfirmDialog
+      danger
+      title={t('mp_resign_title')}
+      text={t('mp_resign_desc', { name: opponentName })}
+      cancelLabel={t('btn_cancel')}
+      confirmLabel={t('mp_resign_confirm')}
+      onCancel={onCancel}
+      onConfirm={onConfirm}
+      busy={busy}
+    />
   );
 }
 

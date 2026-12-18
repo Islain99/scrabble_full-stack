@@ -9,7 +9,7 @@ export function Input({ label, error, id, style = {}, ...props }) {
   };
 
   const handleBlur = (e) => {
-    e.currentTarget.style.borderColor = error ? 'var(--brick)' : 'var(--border-primary)';
+    e.currentTarget.style.borderColor = error ? 'var(--brick)' : 'var(--border-muted)';
     e.currentTarget.style.boxShadow   = 'none';
   };
 
@@ -37,8 +37,8 @@ export function Input({ label, error, id, style = {}, ...props }) {
           width:        '100%',
           background:   'var(--bg-input)',
           color:        'var(--text-primary)',
-          border:       `2px solid ${error ? 'var(--brick)' : 'var(--border-primary)'}`,
-          borderRadius: '2px',
+          border:       `1.5px solid ${error ? 'var(--brick)' : 'var(--border-muted)'}`,
+          borderRadius: '12px',
           padding:      '10px 14px',
           fontFamily:   "'Libre Baskerville', serif",
           fontSize:     '0.95rem',
