@@ -49,6 +49,9 @@ import './styles/navbar.css';
 import './styles/game.css';
 import './styles/payments.css';
 import './styles/account.css';
+import './styles/motion.css';
+import { MotionSync } from './hooks/useMotion';
+import { BrandLoader } from './components/ui/BrandLogo';
 import { listenPushClicks } from './utils/push';
 import { TutorialProvider } from './context/TutorialContext';
 
@@ -72,10 +75,12 @@ function PageLoader() {
       role="status"
       style={{
         minHeight: '50vh', display: 'flex', alignItems: 'center', justifyContent: 'center',
+        flexDirection: 'column', gap: '14px',
         fontFamily: "'Libre Baskerville', Georgia, serif", fontStyle: 'italic',
         color: 'var(--text-muted)',
       }}
     >
+      <BrandLoader size={56} />
       {t('common_loading')}
     </div>
   );
@@ -167,6 +172,7 @@ function Router() {
   return (
     <div>
       <PresenceKeeper />
+      <MotionSync />
       <MonitoringUser />
       <PushClickListener />
       <Navbar />
@@ -176,7 +182,10 @@ function Router() {
       {/* Un plantage de page garde la navigation ; changer de page efface l'erreur */}
       <ErrorBoundary key={route} name="page">
         <Suspense fallback={<PageLoader />}>
-          {renderPage()}
+          {/* Changement de page : la nouvelle page monte en fondu */}
+          <div key={route} className="fx-page">
+            {renderPage()}
+          </div>
         </Suspense>
       </ErrorBoundary>
     </div>

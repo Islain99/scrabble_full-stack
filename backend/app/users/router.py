@@ -144,6 +144,7 @@ class PreferencesResponse(BaseModel):
     confirmValidation:  bool
     boardSize:          str
     animationsEnabled:  bool
+    motionLevel:        str = "full"
     tutorialSeen:       bool = False
     pushInvites:        bool = True
     pushFriends:        bool = True
@@ -159,6 +160,7 @@ class PreferencesResponse(BaseModel):
 # Doit rester aligné sur PALETTES (frontend/src/context/ThemeContext.jsx)
 # et sur les blocs de frontend/src/styles/palettes.css.
 THEME_MODES = {"light", "dark", "system"}
+MOTION_LEVELS = {"full", "reduced", "none"}
 COLOR_PALETTES = {
     "verbatile", "vintage", "classique", "ocean", "bordeaux", "ardoise",
     "lavande", "foret", "terracotta", "tournesol", "contraste",
@@ -180,6 +182,7 @@ class PreferencesPatchRequest(BaseModel):
     confirmValidation:  bool | None = None
     boardSize:          str | None = None
     animationsEnabled:  bool | None = None
+    motionLevel:        str | None = None
     tutorialSeen:       bool | None = None
     pushInvites:        bool | None = None
     pushFriends:        bool | None = None
@@ -188,6 +191,13 @@ class PreferencesPatchRequest(BaseModel):
     pushTurn:           bool | None = None
     themeMode:          str | None = None
     colorPalette:       str | None = None
+
+    @field_validator("motionLevel")
+    @classmethod
+    def validate_motion_level(cls, v: str | None) -> str | None:
+        if v is not None and v not in MOTION_LEVELS:
+            raise ValueError(f"Niveau d'animation invalide. Valeurs autorisées : {sorted(MOTION_LEVELS)}")
+        return v
 
     @field_validator("themeMode")
     @classmethod

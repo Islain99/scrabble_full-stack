@@ -1,0 +1,146 @@
+/* ═══════════════════════════════════════════════════════════════
+   MOUVEMENT — animations de l'appli (design animé Verbatile)
+
+   Niveau d'animation : attribut data-motion sur <html>, posé par
+   <MotionSync /> (hooks/useMotion.js) d'après le réglage du joueur
+   et le réglage « réduire les animations » du système :
+     full    → tout joue
+     reduced → les grands mouvements deviennent de simples fondus
+     none    → aucune animation, aucune transition
+
+   Toute animation « spectaculaire » porte la classe .fx : en mode
+   réduit, son animation est remplacée par un fondu court.
+   Les éléments ont leur aspect final dans leur propre style :
+   une animation ne fait que les y amener (rien ne reste caché).
+   ═══════════════════════════════════════════════════════════════ */
+
+:root {
+  --ease-spring:  cubic-bezier(.2, .9, .3, 1.25);
+  --ease-bounce:  cubic-bezier(.3, 1.6, .5, 1);
+  --ease-out:     cubic-bezier(.2, .8, .2, 1);
+  --dur-fast:     160ms;
+  --dur-base:     320ms;
+  --dur-slow:     650ms;
+  --fx-gold:      #E0AE2E;
+}
+
+/* ── Images clés ─────────────────────────────────────────────── */
+@keyframes fxFade      { from { opacity: 0; } }
+@keyframes fxRise      { from { opacity: 0; transform: translateY(14px); } }
+@keyframes fxPop       { from { opacity: 0; transform: scale(.4); } 60% { opacity: 1; transform: scale(1.12); } }
+@keyframes fxDrop      { from { opacity: 0; transform: translateY(-70px) rotate(-12deg); } 60% { opacity: 1; transform: translateY(6px) rotate(3deg); } 80% { transform: translateY(-2px) rotate(-1deg); } }
+@keyframes fxLand      { from { opacity: 0; transform: translateY(-40%) scale(1.5) rotate(-8deg); box-shadow: 0 18px 22px rgba(0,0,0,.25); } 65% { opacity: 1; transform: scale(.94); } }
+@keyframes fxSweep     { from { transform: translateX(-120%); } to { transform: translateX(120%); } }
+@keyframes fxScoreUp   { from { opacity: 0; transform: translate(-50%, -20%) scale(.3); } 18% { opacity: 1; transform: translate(-50%, -80%) scale(1.25); } 30% { transform: translate(-50%, -80%) scale(1); } 80% { opacity: 1; transform: translate(-50%, -110%); } to { opacity: 0; transform: translate(-50%, -150%); } }
+@keyframes fxBurst     { from { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(.4); } to { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r)) scale(1); } }
+@keyframes fxBanner    { from { opacity: 0; transform: translate(-50%, -160%); } 12% { opacity: 1; transform: translate(-50%, 8%); } 18% { transform: translate(-50%, 0); } 85% { opacity: 1; transform: translate(-50%, 0); } to { opacity: 0; transform: translate(-50%, -160%); } }
+@keyframes fxBannerFade{ from { opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { opacity: 0; } }
+@keyframes fxFloat     { 0%, 100% { transform: translateY(0) rotate(45deg); } 50% { transform: translateY(-16px) rotate(53deg); } }
+@keyframes fxFlip      { 0%, 12% { transform: perspective(300px) rotateY(0) translateY(0); } 30% { transform: perspective(300px) rotateY(90deg) translateY(-8px); } 50%, 62% { transform: perspective(300px) rotateY(180deg) translateY(0); } 80% { transform: perspective(300px) rotateY(270deg) translateY(-8px); } 100% { transform: perspective(300px) rotateY(360deg) translateY(0); } }
+@keyframes fxShimmer   { from { background-position: -320px 0; } to { background-position: 320px 0; } }
+@keyframes fxPulse     { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brick) 55%, transparent); } 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--brick) 0%, transparent); } }
+@keyframes fxSlideIn   { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes fxGrow      { from { transform: scaleY(0); } }
+
+/* ── Entrées génériques ──────────────────────────────────────── */
+.fx-page    { animation: fxRise var(--dur-base) var(--ease-out) backwards; }
+.fx-pop     { animation: fxPop .5s var(--ease-spring) both; }
+.fx-rise    { animation: fxRise .45s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 60ms); }
+.fx-slide   { animation: fxSlideIn .45s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+/* ── Logo : losange qui se pose, lettres qui tombent ─────────── */
+.fx-masthead .brand-mark { animation: fxPop .7s var(--ease-spring) both; }
+.fx-masthead .fx-letter  { display: inline-block; animation: fxDrop .6s var(--ease-spring) both; animation-delay: calc(180ms + var(--i, 0) * 55ms); }
+
+/* Losanges décoratifs qui flottent derrière l'écran d'accueil */
+.fx-deco { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 0; }
+.fx-deco span {
+  position: absolute; display: block; border-radius: 22%; opacity: .13;
+  transform: rotate(45deg); animation: fxFloat 8s ease-in-out infinite;
+}
+
+/* ── Plateau ─────────────────────────────────────────────────── */
+/* Tuile posée par le joueur (ce tour-ci) */
+.bt-temp-in { animation: fxLand .38s var(--ease-spring) both; }
+/* Tuiles du dernier coup, à son arrivée : chute en cascade + reflet doré */
+.bt-fresh { animation: fxLand .5s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 70ms); overflow: hidden; }
+.bt-fresh::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent 25%, rgba(255, 240, 190, .9) 50%, transparent 75%);
+  transform: translateX(-120%);
+  animation: fxSweep .7s ease-in-out both; animation-delay: calc(.35s + var(--n, 1) * 70ms);
+}
+
+/* Couche d'effets au-dessus du plateau : score, bingo, bandeau du tour */
+.fx-layer { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: visible; }
+.fx-score {
+  position: absolute; transform: translate(-50%, -110%); opacity: 0;
+  font-family: 'Fraunces', 'Playfair Display', Georgia, serif; font-weight: 900;
+  font-size: clamp(1.1rem, 3vw, 1.8rem); line-height: 1; white-space: nowrap;
+  padding: .25em .6em; border-radius: 999px;
+  background: var(--fx-gold); color: #2B1024; box-shadow: 0 4px 0 #9A7212;
+  animation: fxScoreUp 1.9s var(--ease-out) both; animation-delay: .45s;
+}
+.fx-score--bingo { background: #4A1F3D; color: var(--fx-gold); box-shadow: 0 4px 0 #2B1024; }
+.fx-confetti {
+  position: absolute; width: 11px; height: 11px; border-radius: 3px; opacity: 0;
+  animation: fxBurst 1.3s cubic-bezier(.1, .8, .3, 1) both; animation-delay: .55s;
+}
+.fx-banner {
+  position: absolute; left: 50%; top: 10px; transform: translate(-50%, -160%); opacity: 0;
+  padding: 8px 18px; border-radius: 999px; white-space: nowrap;
+  background: #4A1F3D; color: #F6F1E7; border: 2px solid var(--fx-gold);
+  font-family: 'Fraunces', 'Playfair Display', Georgia, serif; font-weight: 700; font-size: clamp(.95rem, 2.4vw, 1.2rem);
+  box-shadow: 0 8px 20px rgba(43, 16, 36, .3);
+  animation: fxBanner 2.2s var(--ease-out) both;
+}
+
+/* ── Chevalet ────────────────────────────────────────────────── */
+.rack-tile { transition: transform .22s var(--ease-bounce), opacity .15s, box-shadow .2s; }
+.rack-tile-in { animation: fxDrop .5s var(--ease-spring) both; animation-delay: calc(var(--i, 0) * 45ms); }
+
+/* ── Minuteur : la barre pulse quand le temps presse ─────────── */
+.timer-danger { animation: fxPulse 1s ease-in-out infinite; }
+
+/* ── Boutons : enfoncement à ressort ─────────────────────────── */
+.rb { transition: background .12s, color .12s, transform .18s var(--ease-bounce), box-shadow .18s var(--ease-bounce); }
+.rb:not(:disabled):active { transform: translate(2px, 2px) scale(.98) !important; box-shadow: 1px 1px 0 var(--rb-shadow, currentColor) !important; }
+
+/* ── Chargement ──────────────────────────────────────────────── */
+.fx-loader { display: inline-flex; align-items: center; justify-content: center; }
+.fx-loader .brand-mark { animation: fxFlip 2.2s cubic-bezier(.6, -.3, .3, 1.4) infinite; }
+.fx-skeleton {
+  background: linear-gradient(90deg, var(--bg-card-alt) 0%, var(--bg-card) 50%, var(--bg-card-alt) 100%) var(--bg-card-alt);
+  background-size: 320px 100%; animation: fxShimmer 1.4s linear infinite; border-radius: 6px;
+}
+
+/* ── Fin de partie ───────────────────────────────────────────── */
+.fx-end-burst { position: absolute; left: 50%; top: 70px; width: 0; height: 0; pointer-events: none; }
+.fx-end-burst .fx-confetti { animation-delay: .35s; }
+
+/* ═══ Niveaux d'animation ═══════════════════════════════════════ */
+html[data-motion="reduced"] .fx,
+html[data-motion="reduced"] .fx-page,
+html[data-motion="reduced"] .fx-pop,
+html[data-motion="reduced"] .fx-rise,
+html[data-motion="reduced"] .fx-slide,
+html[data-motion="reduced"] .fx-masthead .brand-mark,
+html[data-motion="reduced"] .fx-masthead .fx-letter,
+html[data-motion="reduced"] .bt-temp-in,
+html[data-motion="reduced"] .bt-fresh,
+html[data-motion="reduced"] .rack-tile-in {
+  animation-name: fxFade !important; animation-duration: .2s !important; animation-delay: 0s !important;
+}
+html[data-motion="reduced"] .fx-banner { animation-name: fxBannerFade !important; transform: translate(-50%, 0); }
+html[data-motion="reduced"] .fx-score  { animation-name: fxBannerFade !important; }
+html[data-motion="reduced"] .bt-fresh::after,
+html[data-motion="reduced"] .fx-confetti,
+html[data-motion="reduced"] .fx-deco span,
+html[data-motion="reduced"] .fx-loader .brand-mark { animation: none !important; display: none; }
+html[data-motion="reduced"] .fx-loader .brand-mark { display: block; }
+html[data-motion="reduced"] .fx-deco span { display: block; }
+
+html[data-motion="none"] *,
+html[data-motion="none"] *::before,
+html[data-motion="none"] *::after { animation: none !important; transition: none !important; }
+html[data-motion="none"] .fx-layer { display: none; }

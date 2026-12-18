@@ -73,13 +73,14 @@ export default function RetroButton({
     padding:        '11px 18px',
     borderRadius:   '2px',
     cursor:         disabled ? 'not-allowed' : 'pointer',
-    transition:     'background 0.12s, color 0.12s',
+    transition:     'background 0.12s, color 0.12s, transform 0.18s var(--ease-bounce), box-shadow 0.18s var(--ease-bounce)',
     boxShadow:      disabled
       ? 'none'
       : hovered
-        ? `3px 3px 0 ${v.border}`
+        ? `6px 6px 0 ${v.border}`
         : `4px 4px 0 ${v.border}`,
-    transform:      hovered && !disabled ? 'translate(-1px, -1px)' : 'none',
+    transform:      hovered && !disabled ? 'translate(-2px, -2px)' : 'none',
+    '--rb-shadow':  v.border,
     ...style,
   };
 
@@ -88,6 +89,7 @@ export default function RetroButton({
       type={type}
       onClick={disabled ? undefined : onClick}
       disabled={disabled}
+      className="rb"
       style={baseStyle}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}

@@ -31,7 +31,8 @@ import { useAppConfig } from '../context/AppConfigContext';
 import { useEconomy } from '../context/EconomyContext';
 import { getHint } from '../api/economyService';
 import { choosable } from '../utils/appConfig';
-import { BrandMark } from '../components/ui/BrandLogo';
+import { BrandMark, BrandMasthead } from '../components/ui/BrandLogo';
+import { ConfettiBurst, FloatingDiamonds } from '../components/ui/Motion';
 
 // ── Pause ─────────────────────────────────────────────────────────
 
@@ -258,12 +259,13 @@ export default function GamePage() {
     };
 
     return (
-      <div className="screen-center" style={{ minHeight: '100vh', background: 'var(--bg-page)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem',}}>
-        <div className="screen-card" style={{ background: 'var(--bg-card)', border: '3px solid var(--border-primary)', borderRadius: '3px', padding: '3rem 2.5rem', maxWidth: '480px', width: '100%', boxShadow: '8px 8px 0 var(--shadow-card)', textAlign: 'center',}}>
+      <div className="screen-center" style={{ minHeight: '100vh', background: 'var(--bg-page)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem', position: 'relative', overflow: 'hidden',}}>
+        <FloatingDiamonds />
+        <div className="screen-card fx-pop" style={{ position: 'relative', zIndex: 1, background: 'var(--bg-card)', border: '3px solid var(--border-primary)', borderRadius: '3px', padding: '3rem 2.5rem', maxWidth: '480px', width: '100%', boxShadow: '8px 8px 0 var(--shadow-card)', textAlign: 'center',}}>
           <div style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.6rem', color: 'var(--text-muted)', letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: '6px',}}>
             {t('start_edition')}
           </div>
-          <h1 className="brand-masthead" aria-label="Verbatile"><BrandMark size={72} /><span className="brand-wordmark" aria-hidden="true">verbatile</span></h1>
+          <BrandMasthead />
           <div style={{ height: '3px', background: 'var(--gold)', margin: '8px auto 12px', width: '60px',}} />
           <p style={{ fontFamily: "'DM Mono', monospace", fontSize: '0.7rem', color: 'var(--text-muted)', letterSpacing: '0.1em', marginBottom: '2rem',}}>
             {t('start_subtitle')}
@@ -367,8 +369,9 @@ export default function GamePage() {
 
     return (
       <div className="screen-center" style={{ minHeight: 'calc(100vh - 60px)', background: 'var(--bg-page)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '2rem',}}>
-        <div className="screen-card" style={{ background:   'var(--bg-card)', border: '3px solid var(--border-primary)', borderRadius: '3px', padding:      '3rem', maxWidth:     '480px', width:        '100%', boxShadow:    '8px 8px 0 var(--shadow-card)', textAlign:    'center',}}>
-          <div style={{ fontSize: '3rem', marginBottom: '12px' }}>
+        <div className="screen-card fx-pop" style={{ position: 'relative', background:   'var(--bg-card)', border: '3px solid var(--border-primary)', borderRadius: '3px', padding:      '3rem', maxWidth:     '480px', width:        '100%', boxShadow:    '8px 8px 0 var(--shadow-card)', textAlign:    'center',}}>
+          {won && <div className="fx-end-burst" aria-hidden="true"><ConfettiBurst x="0" y="0" count={28} spread={170} /></div>}
+          <div className="fx-pop" style={{ fontSize: '3rem', marginBottom: '12px', animationDelay: '.2s' }}>
             {won ? '🏆' : draw ? '🤝' : '🎩'}
           </div>
           <h2 style={{ fontFamily: "'Playfair Display', serif", fontSize: '2rem', fontWeight: 900, color: won ? 'var(--olive)' : draw ? 'var(--gold)' : 'var(--brick)', margin: '0 0 6px', }}>
@@ -465,6 +468,7 @@ export default function GamePage() {
               onCellPress={handleCellPress}
               canPress={selectedRackIndex !== null && !game.isSwapMode}
               highlight={lastMove}
+              myTurn={!game.gameState.players[game.gameState.current_player_index]?.is_ai}
             />
           }
           status={
@@ -577,6 +581,7 @@ export default function GamePage() {
               onCellPress={handleCellPress}
               canPress={selectedRackIndex !== null && !game.isSwapMode}
               highlight={lastMove}
+              myTurn={!game.gameState.players[game.gameState.current_player_index]?.is_ai}
             />
           </div>
           <div className="dg-rack" data-tutorial="tile-rack">

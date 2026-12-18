@@ -10,8 +10,10 @@
 //     dock={<RackDock …/>}
 //   />
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTutorialRef } from '../../context/TutorialContext';
+import { stableKeys, useRackFlip } from '../../hooks/useRackFlip';
+import { CountUp } from '../ui/Motion';
 
 const RACK_SIZE = 7;
 
@@ -73,7 +75,7 @@ export function ScoreStrip({ players, activeIndex, bagCount = null, bagLabel, ex
               {i === selfIndex ? selfLabel : p.name}
               {i === selfIndex && <span className="sr-only"> ({p.name})</span>}
             </span>
-            <span className="mg-player-score">{p.score}</span>
+            <span className="mg-player-score"><CountUp value={p.score} /></span>
           </div>
         ))}
         {bagCount !== null && (
@@ -107,6 +109,8 @@ export function ScoreStrip({ players, activeIndex, bagCount = null, bagLabel, ex
 export function MobileRack({ tiles, mode, isPressed, onPress, disabled = false, labelFor }) {
   const rackRef = useTutorialRef('tile-rack');
   const empty = Math.max(0, RACK_SIZE - tiles.length);
+  const keys = useMemo(() => stableKeys(tiles), [tiles]);
+  useRackFlip(rackRef, keys);
 
   return (
     <div className="mg-rack" ref={rackRef} data-tutorial="tile-rack">
@@ -114,9 +118,11 @@ export function MobileRack({ tiles, mode, isPressed, onPress, disabled = false, 
         const isJoker = tile.letter === '*';
         return (
           <button
-            key={`${tile.letter}-${i}`}
+            key={keys[i]}
+            data-rack-key={keys[i]}
+            style={{ '--i': i }}
             type="button"
-            className="mg-tile"
+            className="mg-tile rack-tile-in"
             data-mode={mode}
             data-joker={isJoker}
             aria-pressed={isPressed(tile, i)}

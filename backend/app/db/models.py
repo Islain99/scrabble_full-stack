@@ -21,6 +21,7 @@ DEFAULT_PREFERENCES: dict = {
     "confirmValidation":  False,
     "boardSize":          "normal",
     "animationsEnabled":  True,
+    "motionLevel":        "full",   # full | reduced | none (design animé)
     "tutorialSeen":       False,
     # Notifications push (lot 7) : catégories reçues sur les appareils inscrits
     "pushInvites":        True,

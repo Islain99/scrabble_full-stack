@@ -5,7 +5,7 @@ import { useAuth }        from '../context/AuthContext';
 import { useLanguage }    from '../context/LanguageContext';
 import { getLeaderboard } from '../api/authService';
 import { useIsMobile }    from '../hooks/useViewport';
-import { Card, PageHeader, MonoLabel, Spinner, Badge } from '../components/ui';
+import { Card, PageHeader, MonoLabel, Badge } from '../components/ui';
 
 // ── Sous-composants ───────────────────────────────────────────────
 
@@ -49,14 +49,14 @@ const Stat = ({ value, highlight = false, isMe }) => (
 // nom. Chaque joueur tient sur deux lignes : rang, nom et la valeur triée en
 // grand, puis les cinq statistiques avec leur libellé.
 
-const MobileRow = ({ entry, isMe, sortBy, columns, t }) => {
+const MobileRow = ({ entry, isMe, sortBy, columns, t, index = 0 }) => {
   const stats = columns.map(c => ({ k: c.k, l: c.l, v: c.v(entry) }));
   const main = stats.find(s => s.k === sortBy) ?? stats.find(s => s.k === 'best_score') ?? stats[0];
   const ink   = isMe ? 'var(--gold)' : 'var(--text-primary)';
   const quiet = isMe ? 'var(--text-invert-muted)' : 'var(--text-muted)';
 
   return (
-    <div className="lb-mrow" data-me={isMe || undefined}>
+    <div className="lb-mrow fx-slide" data-me={isMe || undefined} style={{ '--i': Math.min(index, 14) }}>
       <div className="lb-mrow-top">
         <div className="lb-mrow-rank">
           {entry.rank <= 3
@@ -218,9 +218,18 @@ export default function LeaderboardPage() {
 
         {/* Tableau */}
         {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '3rem' }}>
-            <Spinner size={36} />
-          </div>
+          <Card style={{ padding: '14px', display: 'flex', flexDirection: 'column', gap: '14px' }} aria-busy="true">
+            {/* Squelette scintillant pendant le chargement */}
+            {[72, 58, 66, 50, 62].map((w, i) => (
+              <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <div className="fx-skeleton" style={{ width: '32px', height: '32px', borderRadius: '50%', flexShrink: 0 }} />
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                  <div className="fx-skeleton" style={{ height: '10px', width: `${w}%` }} />
+                  <div className="fx-skeleton" style={{ height: '8px', width: `${w - 25}%` }} />
+                </div>
+              </div>
+            ))}
+          </Card>
         ) : isMobile ? (
           <Card style={{ overflow: 'hidden', padding: 0 }}>
             {data?.entries?.length === 0 && (
@@ -228,9 +237,10 @@ export default function LeaderboardPage() {
                 <MonoLabel>{t('lb_empty')}</MonoLabel>
               </div>
             )}
-            {data?.entries?.map((entry) => (
+            {data?.entries?.map((entry, i) => (
               <MobileRow
                 key={entry.user_id}
+                index={i}
                 entry={entry}
                 isMe={!!user && entry.user_id === user.id}
                 sortBy={sortBy}
@@ -267,12 +277,14 @@ export default function LeaderboardPage() {
             )}
 
             {/* Lignes */}
-            {data?.entries?.map((entry) => {
+            {data?.entries?.map((entry, i) => {
               const isMe = user && entry.user_id === user.id;
               return (
                 <div
                   key={entry.user_id}
+                  className="fx-slide"
                   style={{
+                    '--i':       Math.min(i, 14),
                     display:     'flex',
                     alignItems:  'center',
                     gap:         '8px',

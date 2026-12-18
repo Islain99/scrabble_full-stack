@@ -35,6 +35,7 @@ const DEFAULTS = {
   confirmValidation:  false,
   boardSize:          'normal',
   animationsEnabled:  true,
+  motionLevel:        'full',      // full | reduced | none (design animé)
   language:           'fr',
   tutorialSeen:       false,
   // Notifications push (lot 7) : catégories reçues (l'activation se fait par appareil)

@@ -65,7 +65,7 @@ export default function TurnTimer({ duration, remaining, paused = false }) {
       </div>
 
       {/* Barre de progression */}
-      <div style={{
+      <div className={isDanger && !paused ? 'timer-danger' : undefined} style={{
         height: '6px',
         background: 'var(--bg-card-alt)',
         borderRadius: '3px',
@@ -83,4 +83,4 @@ export default function TurnTimer({ duration, remaining, paused = false }) {
       </div>
     </div>
   );
-}
+}

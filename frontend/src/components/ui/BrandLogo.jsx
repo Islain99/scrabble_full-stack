@@ -39,3 +39,26 @@ export default function BrandLogo({ size = 32, showName = true, className = '' }
     </span>
   );
 }
+
+/** Logo empilé des écrans d'accueil : le losange se pose, les lettres tombent une à une. */
+export function BrandMasthead({ size = 72 }) {
+  return (
+    <h1 className="brand-masthead fx-masthead" aria-label="Verbatile">
+      <BrandMark size={size} />
+      <span className="brand-wordmark" aria-hidden="true">
+        {'verbatile'.split('').map((l, i) => (
+          <span key={i} className="fx-letter" style={{ '--i': i }}>{l}</span>
+        ))}
+      </span>
+    </h1>
+  );
+}
+
+/** Indicateur de chargement : le losange bascule d'un quart de tour en quart de tour. */
+export function BrandLoader({ size = 48 }) {
+  return (
+    <span className="fx-loader" role="presentation">
+      <BrandMark size={size} />
+    </span>
+  );
+}

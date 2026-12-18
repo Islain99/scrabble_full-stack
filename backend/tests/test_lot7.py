@@ -442,3 +442,16 @@ async def test_difficulty_preference_rejects_unknown(client, login, users):
     login(users["alice"])
     r = await client.put(f"{API}/users/me/preferences", json={"difficulty": "impossible"})
     assert r.status_code == 422
+
+
+# ── Design animé : niveau d'animation (complètes, réduites, aucune) ──
+
+async def test_motion_level_preference(client, login, users):
+    login(users["alice"])
+    r = await client.get(f"{API}/users/me/preferences")
+    assert r.json()["motionLevel"] == "full"
+    r = await client.put(f"{API}/users/me/preferences", json={"motionLevel": "reduced"})
+    assert r.status_code == 200, r.text
+    assert r.json()["motionLevel"] == "reduced"
+    r = await client.put(f"{API}/users/me/preferences", json={"motionLevel": "turbo"})
+    assert r.status_code == 422

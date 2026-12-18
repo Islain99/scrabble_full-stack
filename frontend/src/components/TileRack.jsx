@@ -1,7 +1,8 @@
 // src/components/TileRack.jsx
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTutorialRef } from '../context/TutorialContext';
 import { useLanguage } from '../context/LanguageContext';
+import { stableKeys, useRackFlip } from '../hooks/useRackFlip';
 
 // selectByIndex : en mode échange, selectedTiles contient des indices de chevalet (et
 // onTileClick reçoit l'indice) — deux lettres identiques restent distinctes.
@@ -10,6 +11,8 @@ const TileRack = ({ tiles, onTileClick, selectedTiles = [], selectedIndex = null
   const [draggingIndex, setDraggingIndex] = useState(null);
   const rackRef = useTutorialRef('tile-rack');
   const { t } = useLanguage();
+  const keys = useMemo(() => stableKeys(tiles), [tiles]);
+  useRackFlip(rackRef, keys);
 
   const handleDragStart = (e, tile, index) => {
     if (isSwapMode) { e.preventDefault(); return; }
@@ -71,7 +74,8 @@ const TileRack = ({ tiles, onTileClick, selectedTiles = [], selectedIndex = null
           const isDragging = draggingIndex === index;
           return (
             <RackTile
-              key={`${tile.letter}-${index}`}
+              key={keys[index]}
+              rackKey={keys[index]}
               tile={tile} index={index}
               isSwapMode={isSwapMode} isSelected={isSelected} isDragging={isDragging}
               onDragStart={handleDragStart} onDragEnd={handleDragEnd}
@@ -86,7 +90,7 @@ const TileRack = ({ tiles, onTileClick, selectedTiles = [], selectedIndex = null
   );
 };
 
-const RackTile = ({ tile, index, isSwapMode, isSelected, isDragging, onDragStart, onDragEnd, onTileClick, onSelectTile, selectByIndex }) => {
+const RackTile = ({ rackKey, tile, index, isSwapMode, isSelected, isDragging, onDragStart, onDragEnd, onTileClick, onSelectTile, selectByIndex }) => {
   const { t } = useLanguage();
   const [isHover, setIsHover] = useState(false);
   const isJoker = tile.letter === '*';
@@ -100,7 +104,8 @@ const RackTile = ({ tile, index, isSwapMode, isSelected, isDragging, onDragStart
       draggable={!isSwapMode}
       onDragStart={(e) => onDragStart(e, tile, index)}
       onDragEnd={onDragEnd}
-      className="rack-tile"
+      data-rack-key={rackKey}
+      className="rack-tile rack-tile-in"
       onClick={
         isSwapMode ? () => onTileClick(selectByIndex ? index : tile.letter)
         : onSelectTile ? () => onSelectTile(index)
@@ -110,6 +115,7 @@ const RackTile = ({ tile, index, isSwapMode, isSelected, isDragging, onDragStart
       onMouseLeave={() => setIsHover(false)}
       title={isSwapMode ? t('rack_select_letter', { letter: tile.letter }) : t('rack_drag_letter', { letter: tile.letter })}
       style={{
+        '--i': index,
         width: '52px',
         height: '52px',
         display: 'flex',
@@ -117,7 +123,7 @@ const RackTile = ({ tile, index, isSwapMode, isSelected, isDragging, onDragStart
         justifyContent: 'center',
         alignItems: 'center',
         position: 'relative',
-        borderRadius: '3px',
+        borderRadius: '6px',
         background: getBg(),
         border: `2px solid ${getBorder()}`,
         boxShadow: isSelected
@@ -128,7 +134,6 @@ const RackTile = ({ tile, index, isSwapMode, isSelected, isDragging, onDragStart
         transform: isHover && !isDragging
           ? (isSelected ? 'translateY(-5px)' : 'translateY(-3px)')
           : (isSelected ? 'translateY(-2px)' : 'none'),
-        transition: 'transform 0.1s, opacity 0.15s',
         userSelect: 'none',
         flexShrink: 0,
       }}

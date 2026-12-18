@@ -7,6 +7,7 @@
 import React, { useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
+import { BrandLoader } from './ui/BrandLogo';
 
 /**
  * Protège une route.
@@ -34,9 +35,8 @@ export default function ProtectedRoute({ children, requireCompleteProfile = fals
   if (loading) {
     return (
       <div style={styles.center}>
-        <div style={styles.spinner} />
+        <BrandLoader size={52} />
         <p style={styles.label}>{t('common_loading')}</p>
-        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     );
   }
@@ -56,14 +56,6 @@ const styles = {
     justifyContent: 'center',
     background: 'var(--bg-page)',
     gap: '16px',
-  },
-  spinner: {
-    width: '40px',
-    height: '40px',
-    border: '3px solid var(--gold)',
-    borderTopColor: 'var(--text-primary)',
-    borderRadius: '50%',
-    animation: 'spin 0.8s linear infinite',
   },
   label: {
     fontFamily: "'DM Mono', monospace",

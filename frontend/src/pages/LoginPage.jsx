@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useAuth }     from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Card, MonoLabel, Input, RetroButton, Spinner, Divider } from '../components/ui';
-import { BrandMark } from '../components/ui/BrandLogo';
+import { BrandMark, BrandMasthead } from '../components/ui/BrandLogo';
 
 const GoogleIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
@@ -48,7 +48,7 @@ export default function LoginPage() {
 
         {/* Masthead */}
         <div style={{ textAlign: 'center', marginBottom: '2rem' }}>
-          <h1 className="brand-masthead" aria-label="Verbatile"><BrandMark size={72} /><span className="brand-wordmark" aria-hidden="true">verbatile</span></h1>
+          <BrandMasthead />
           <div className="s-gold-bar" style={{ margin: '10px auto' }} />
           <MonoLabel size="sm" color="var(--text-muted)">{t('login_subtitle')}</MonoLabel>
         </div>
