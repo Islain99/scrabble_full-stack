@@ -165,3 +165,32 @@ html[data-motion="reduced"] .gs-dot--busy, html[data-motion="reduced"] .mg-statu
   animation: fxBlink 1.2s ease-in-out infinite !important; transform: rotate(45deg);
 }
 @keyframes fxBlink { 50% { opacity: .35; } }
+
+/* ── Rangée défilante (ScrollFade) : dégradés et flèches quand des options sont cachées ── */
+.sf { position: relative; min-width: 0; }
+.sf-inner { scrollbar-width: none; scroll-behavior: smooth; --fade: 40px; }
+.sf-inner::-webkit-scrollbar { display: none; }
+.sf[data-start] > .sf-inner { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade)); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade)); }
+.sf[data-end] > .sf-inner { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent 100%); }
+.sf[data-start][data-end] > .sf-inner {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+}
+.sf-arrow {
+  position: absolute; top: 50%; z-index: 2; translate: 0 -50%;
+  width: 30px; height: 30px; padding: 0; border: none; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-ui, sans-serif); font-size: 1.15rem; font-weight: 600; line-height: 1;
+  color: var(--text-invert); background: var(--olive);
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--olive) 70%, transparent);
+  animation: navArrowIn .25s var(--ease-spring, ease-out) both;
+}
+.sf-arrow--prev { left: 2px; }
+.sf-arrow--next { right: 2px; }
+.sf-arrow--next::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--gold); opacity: 0; animation: navArrowPing 2.4s ease-out .6s 3;
+}
+.sf-arrow:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+html[data-motion="reduced"] .sf-arrow, html[data-motion="none"] .sf-arrow { animation: none; }
+html[data-motion="reduced"] .sf-arrow--next::after, html[data-motion="none"] .sf-arrow--next::after { display: none; }

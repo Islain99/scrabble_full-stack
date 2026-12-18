@@ -24,20 +24,63 @@
   letter-spacing: -0.04em; color: var(--text-primary); line-height: 1;
 }
 
-/* ── Destinations ── */
-.app-nav-links { display: flex; justify-content: center; align-items: stretch; gap: 4px; min-width: 0; }
+/* ── Destinations ──
+ * Les liens défilent à l'horizontale quand la place manque. Le défilement
+ * se voit : bords en dégradé et flèches rondes du côté où il reste des liens. */
+.app-nav-scroll { position: relative; display: flex; min-width: 0; }
+.app-nav-links {
+  flex: 1; min-width: 0;
+  display: flex; justify-content: safe center; align-items: stretch; gap: 4px;
+  overflow-x: auto; overflow-y: hidden; scroll-behavior: smooth; scroll-snap-type: x proximity;
+  scrollbar-width: none; overscroll-behavior-x: contain;
+  --fade: 44px;
+}
+.app-nav-links::-webkit-scrollbar { display: none; }
+.app-nav-scroll[data-start] .app-nav-links { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade)); mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade)); }
+.app-nav-scroll[data-end] .app-nav-links { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent 100%); mask-image: linear-gradient(90deg, #000 calc(100% - var(--fade)), transparent 100%); }
+.app-nav-scroll[data-start][data-end] .app-nav-links {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 var(--fade), #000 calc(100% - var(--fade)), transparent 100%);
+}
+.app-nav-arrow {
+  position: absolute; top: 50%; z-index: 2; translate: 0 -50%;
+  width: 30px; height: 30px; padding: 0; border-radius: 50%; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-family: var(--font-ui, sans-serif); font-size: 1.15rem; font-weight: 600; line-height: 1;
+  color: var(--text-invert); background: var(--olive); border: none;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--olive) 70%, transparent);
+  animation: navArrowIn .25s var(--ease-spring, ease-out) both;
+  transition: transform .15s, background .15s;
+}
+.app-nav-arrow--prev { left: -4px; }
+.app-nav-arrow--next { right: -4px; }
+.app-nav-arrow--next::after {
+  content: ''; position: absolute; inset: -4px; border-radius: 50%;
+  border: 2px solid var(--gold); opacity: 0; animation: navArrowPing 2.4s ease-out 0.6s 3;
+}
+.app-nav-arrow:hover { background: var(--olive-dk); transform: scale(1.08); }
+.app-nav-arrow:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@keyframes navArrowIn { from { opacity: 0; scale: .6; } }
+@keyframes navArrowPing { 0% { opacity: .9; transform: scale(.85); } 70%, 100% { opacity: 0; transform: scale(1.35); } }
+
 .app-nav-link {
-  position: relative; display: inline-flex; align-items: center; gap: 6px;
-  padding: 0 14px; white-space: nowrap; text-decoration: none;
+  position: relative; display: inline-flex; align-items: center; gap: 6px; flex: none;
+  padding: 0 14px; white-space: nowrap; text-decoration: none; scroll-snap-align: center;
   font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.9rem; color: var(--text-muted);
   transition: color 0.12s;
+  animation: fxFadeUp .35s var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 45ms);
 }
 .app-nav-link:hover { color: var(--text-primary); }
 .app-nav-link[aria-current="page"] { color: var(--text-primary); font-weight: 700; }
-/* Filet de la page courante, posé sur la bordure basse de la barre */
-.app-nav-link[aria-current="page"]::after {
-  content: ''; position: absolute; left: 10px; right: 10px; bottom: -3px; height: 3px; background: var(--gold);
+/* Filet doré : il se déploie au survol et reste sous la page courante */
+.app-nav-link::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: 3px 3px 0 0;
+  background: var(--gold); transform: scaleX(0); transform-origin: center;
+  transition: transform .25s var(--ease-spring, ease-out);
 }
+.app-nav-link:hover::after { transform: scaleX(.55); }
+.app-nav-link[aria-current="page"]::after { transform: scaleX(1); }
+@keyframes fxFadeUp { from { opacity: 0; transform: translateY(-4px); } }
 .app-nav-link:focus-visible, .acct-btn:focus-visible, .nav-credits:focus-visible {
   outline: 2px solid var(--gold); outline-offset: 2px;
 }
@@ -130,3 +173,9 @@
 }
 .app-nav-actions .nt-bell-btn:hover,
 .app-nav-actions .nt-bell-btn[aria-expanded="true"] { border-color: var(--border-primary); background: var(--bg-page-alt); }
+
+/* Mouvement réduit ou coupé : pas d'entrée animée ni de pulsation */
+html[data-motion="reduced"] .app-nav-link, html[data-motion="none"] .app-nav-link,
+html[data-motion="reduced"] .app-nav-arrow, html[data-motion="none"] .app-nav-arrow { animation: none; }
+html[data-motion="reduced"] .app-nav-arrow--next::after, html[data-motion="none"] .app-nav-arrow--next::after { display: none; }
+html[data-motion="none"] .app-nav-links { scroll-behavior: auto; }

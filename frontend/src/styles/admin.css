@@ -8,8 +8,9 @@
 
 /* ── Mise en page : navigation à gauche, contenu à droite ──────── */
 .adm-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; align-items: start; }
+.sf.adm-nav-wrap { position: sticky; top: 76px; }
 .adm-nav {
-  position: sticky; top: 76px; display: flex; flex-direction: column; gap: 2px;
+  display: flex; flex-direction: column; gap: 2px;
   padding: 8px; background: var(--bg-card); border: 1px solid var(--border-muted);
   border-radius: 16px; box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-card) 10%, transparent);
 }
@@ -303,7 +304,8 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 @media (max-width: 900px) {
   .adm-page { padding: 1.25rem 1rem 3rem; }
   .adm-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .adm-nav { position: static; flex-direction: row; overflow-x: auto; box-shadow: none; padding: 6px; }
+  .sf.adm-nav-wrap { position: relative; top: auto; }
+  .adm-nav { flex-direction: row; overflow-x: auto; box-shadow: none; padding: 6px; }
   .adm-nav-link { flex-shrink: 0; white-space: nowrap; }
   .adm-nav-soon { display: none; }
   .adm-two { grid-template-columns: minmax(0, 1fr); }

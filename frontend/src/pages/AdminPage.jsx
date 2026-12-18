@@ -17,7 +17,7 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
-import { PageHeader } from '../components/ui';
+import { PageHeader, ScrollFade } from '../components/ui';
 import AdminOverview from '../components/admin/AdminOverview';
 import AdminUsers from '../components/admin/AdminUsers';
 import AdminUserDetail from '../components/admin/AdminUserDetail';
@@ -95,7 +95,8 @@ export default function AdminPage() {
     <main className="adm-page">
       <PageHeader title={t('adm_title')} subtitle={t('adm_subtitle')} />
       <div className="adm-layout">
-        <nav className="adm-nav" aria-label={t('adm_title')}>
+        <ScrollFade className="adm-nav-wrap" as="nav" innerClassName="adm-nav" innerProps={{ 'aria-label': t('adm_title') }}
+                    prevLabel={t('nav_scroll_prev')} nextLabel={t('nav_scroll_next')}>
           {SECTIONS.map(s => (
             <a key={s.id} href={`#/admin${s.id === 'overview' ? '' : `/${s.id}`}`} className="adm-nav-link"
                aria-current={s.id === section ? 'page' : undefined} data-soon={!s.ready || undefined}>
@@ -104,7 +105,7 @@ export default function AdminPage() {
               {!s.ready && <span className="adm-nav-soon">{t('adm_soon')}</span>}
             </a>
           ))}
-        </nav>
+        </ScrollFade>
         <section className="adm-content" aria-label={t(`adm_nav_${current.id}`)}>
           <h2 className="adm-section-title">{t(`adm_nav_${current.id}`)}</h2>
           {body}

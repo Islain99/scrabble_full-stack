@@ -6,6 +6,7 @@ import { useLanguage }    from '../context/LanguageContext';
 import { getLeaderboard } from '../api/authService';
 import { useIsMobile }    from '../hooks/useViewport';
 import { Card, PageHeader, MonoLabel, Badge } from '../components/ui';
+import { ConfettiBurst } from '../components/ui/Motion';
 
 // ── Sous-composants ───────────────────────────────────────────────
 
@@ -97,6 +98,45 @@ const MobileRow = ({ entry, isMe, sortBy, columns, t, index = 0 }) => {
   );
 };
 
+// ── Podium ────────────────────────────────────────────────────────
+// Les trois premiers montent sur un podium qui se lève (3e, puis 2e, puis 1er),
+// avec une couronne et des confettis pour le premier. Il se rejoue à chaque
+// changement de filtre (la clé du composant change).
+
+const Podium = ({ entries, main, userId, t }) => {
+  const top = entries.slice(0, 3);
+  const order = [top[1], top[0], top[2]].filter(Boolean);
+  return (
+    <div className="lb-podium" role="list" aria-label={t('lb_podium')}>
+      {top.length > 0 && <span className="lb-podium-burst"><ConfettiBurst x="50%" y="34%" count={26} spread={150} /></span>}
+      {order.map(e => {
+        const place = top.indexOf(e) + 1;
+        const isMe = !!userId && e.user_id === userId;
+        return (
+          <div key={e.user_id} role="listitem" className="lb-pod" data-place={place} data-me={isMe || undefined}
+               aria-label={t('lb_podium_place', { rank: e.rank, name: e.display_name })}>
+            <div className="lb-pod-player">
+              {place === 1 && <span className="lb-pod-crown" aria-hidden="true">♛</span>}
+              <span className="lb-pod-avatar">
+                {e.avatar_url ? <img src={e.avatar_url} alt="" /> : <span>{e.display_name[0].toUpperCase()}</span>}
+              </span>
+              <span className="lb-pod-name">
+                <span className="lb-pod-name-text">{e.display_name}</span>
+                <TierBadge tierId={e.tier_id} />
+              </span>
+              {isMe && <Badge variant="gold">{t('lb_you')}</Badge>}
+              <span className="lb-pod-value">{main.v(e)}<small>{main.l}</small></span>
+            </div>
+            <div className="lb-pod-step">
+              <span className="lb-pod-rank">{e.rank}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
 // ── Page ──────────────────────────────────────────────────────────
 
 export default function LeaderboardPage() {
@@ -149,10 +189,14 @@ export default function LeaderboardPage() {
     { k: 'average_score', l: t('lb_col_avg'),     v: e => Math.round(e.average_score) },
   ];
   const highlightKey = mode === 'multi' ? 'rating' : 'best_score';
+  const podiumMain = COLUMNS.find(c => c.k === sortBy) ?? COLUMNS.find(c => c.k === highlightKey);
 
   const queryKey = `${mode}|${period}|${sortBy}`;
   const loading  = result?.key !== queryKey;
   const data     = result?.data ?? null;
+  // Les trois premiers sont sur le podium ; le tableau reprend à partir du 4e
+  const entries  = data?.entries ?? [];
+  const rest     = entries.slice(3);
 
   useEffect(() => {
     let cancelled = false;   // ignore une réponse arrivée après un changement de filtre
@@ -194,6 +238,11 @@ export default function LeaderboardPage() {
           <FilterGroup label={t('lb_filter_sort')}   options={SORTS}   value={sortBy} onChange={setSortBy} />
         </div>
 
+        {/* Podium des trois premiers */}
+        {!loading && entries.length > 0 && (
+          <Podium key={queryKey} entries={entries} main={podiumMain} userId={user?.id} t={t} />
+        )}
+
         {/* Rang de l'utilisateur connecté */}
         {data?.current_user_rank && (
           <Card style={{
@@ -230,14 +279,14 @@ export default function LeaderboardPage() {
               </div>
             ))}
           </Card>
-        ) : isMobile ? (
+        ) : entries.length > 0 && rest.length === 0 ? null : isMobile ? (
           <Card style={{ overflow: 'hidden', padding: 0 }}>
             {data?.entries?.length === 0 && (
               <div style={{ padding: '2rem', textAlign: 'center' }}>
                 <MonoLabel>{t('lb_empty')}</MonoLabel>
               </div>
             )}
-            {data?.entries?.map((entry, i) => (
+            {rest.map((entry, i) => (
               <MobileRow
                 key={entry.user_id}
                 index={i}
@@ -277,7 +326,7 @@ export default function LeaderboardPage() {
             )}
 
             {/* Lignes */}
-            {data?.entries?.map((entry, i) => {
+            {rest.map((entry, i) => {
               const isMe = user && entry.user_id === user.id;
               return (
                 <div
