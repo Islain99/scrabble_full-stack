@@ -357,6 +357,8 @@ export const translations = {
     theme_system: 'Système',
 
     // ── Palettes de couleurs (chacune existe en clair et en sombre) ──
+    palette_verbatile:      'Verbatile',
+    palette_verbatile_desc: 'Aubergine, moutarde et crème',
     palette_vintage:        'Vintage',
     palette_vintage_desc:   'Crème, tabac et feutre vert',
     palette_classique:      'Classique',
@@ -1068,6 +1070,8 @@ export const translations = {
     theme_system: 'System',
 
     // ── Color palettes (each one comes in light and dark) ──
+    palette_verbatile:      'Verbatile',
+    palette_verbatile_desc: 'Aubergine, mustard and cream',
     palette_vintage:        'Vintage',
     palette_vintage_desc:   'Cream, tobacco and green felt',
     palette_classique:      'Classic',

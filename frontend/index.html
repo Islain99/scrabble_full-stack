@@ -6,11 +6,12 @@
     <title>Verbatile</title>
     <meta name="description" content="Le jeu de lettres classique, en solo contre l'IA ou en multijoueur." />
 
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
 
-    <meta name="theme-color" content="#F5EDD6" />
+    <meta name="theme-color" content="#F6F1E7" />
     <!-- Applique mode + palette AVANT le premier rendu (évite un flash de la
          palette par défaut). Mêmes clés localStorage que context/ThemeContext.jsx. -->
     <script>
@@ -20,7 +21,7 @@
           var t = localStorage.getItem('scrabble-theme') || 'system';
           if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
           d.setAttribute('data-theme', t === 'dark' ? 'dark' : 'light');
-          d.setAttribute('data-palette', localStorage.getItem('scrabble-palette') || 'vintage');
+          d.setAttribute('data-palette', localStorage.getItem('scrabble-palette') || 'verbatile');
         } catch (e) { /* localStorage indisponible : thème par défaut */ }
       })();
     </script>

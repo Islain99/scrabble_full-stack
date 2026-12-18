@@ -10,6 +10,7 @@ import { useEconomy } from '../context/EconomyContext';
 import { useNotifications } from '../context/NotificationsContext';
 import PalettePicker from './settings/PalettePicker';
 import TierBadge from './TierBadge';
+import BrandLogo from './ui/BrandLogo';
 
 // Icônes thème (inchangées)
 const ThemeIcons = { light: '☀️', dark: '🌙', system: '⚙️' };
@@ -94,7 +95,7 @@ export default function Navbar() {
   return (
     <nav className="app-navbar" aria-label={t('nav_main')}>
       <a href="#/" className="app-nav-brand" aria-label="Verbatile">
-        <span className="app-nav-wordmark">VERBATILE</span>
+        <BrandLogo size={34} className="app-nav-wordmark" />
       </a>
 
       <div className="app-nav-links">
@@ -279,7 +280,7 @@ function MobileNavbar({
     <>
       <nav className="mnav" aria-label="Navigation">
         <div style={{ display: 'flex', alignItems: 'baseline', minWidth: 0 }}>
-          <a href="#/" className="mnav-logo">VERBATILE</a>
+          <a href="#/" className="mnav-logo" aria-label="Verbatile"><BrandLogo size={26} /></a>
           {current && <span className="mnav-page">{current.label}</span>}
         </div>
         <div className="mnav-right">

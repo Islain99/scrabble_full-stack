@@ -19,7 +19,7 @@ from typing import Any, Literal, Optional
 from pydantic import BaseModel, model_validator
 
 # Doivent rester alignés sur users/router.py (validateurs) et sur le frontend
-PALETTES = ["vintage", "classique", "ocean", "bordeaux", "ardoise",
+PALETTES = ["verbatile", "vintage", "classique", "ocean", "bordeaux", "ardoise",
             "lavande", "foret", "terracotta", "tournesol", "contraste"]
 DIFFICULTIES = ["beginner", "easy", "medium", "hard_minus", "hard"]
 TURN_DURATIONS = [0, 60, 120, 180, 300]

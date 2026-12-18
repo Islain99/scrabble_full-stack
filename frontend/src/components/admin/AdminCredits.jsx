@@ -12,7 +12,7 @@ import { errorOf, formatDate, formatNumber } from './adminUtils';
 import AdminPacks from './AdminPacks';
 
 const DIFFS = ['beginner', 'easy', 'medium', 'hard_minus', 'hard'];
-const PALETTES = ['vintage', 'classique', 'ocean', 'bordeaux', 'ardoise', 'lavande', 'foret', 'terracotta', 'tournesol', 'contraste'];
+const PALETTES = ['verbatile', 'vintage', 'classique', 'ocean', 'bordeaux', 'ardoise', 'lavande', 'foret', 'terracotta', 'tournesol', 'contraste'];
 const KINDS = ['signup', 'daily', 'solo_win', 'mp_win', 'mp_draw', 'mp_loss', 'hint', 'unlock', 'admin_grant', 'admin_debit',
   'purchase', 'sub_credits', 'refund'];
 const PAGE = 50;
