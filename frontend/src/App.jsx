@@ -41,6 +41,8 @@ const CreditsPage     = lazy(() => import('./pages/CreditsPage'));
 const ShopPage        = lazy(() => import('./pages/ShopPage'));
 const PurchasesPage        = lazy(() => import('./pages/PurchasesPage'));
 const TermsPage       = lazy(() => import('./pages/TermsPage'));
+// Support technique : ouvert aux invités (problème de connexion…)
+const SupportPage     = lazy(() => import('./pages/SupportPage'));
 
 import './index.css';
 import './styles/mobile.css';
@@ -127,6 +129,7 @@ function Router() {
     if (route === '#/leaderboard') return <LeaderboardPage />;
     if (route === '#/privacy')     return <PrivacyPage />;
     if (route === '#/terms')       return <TermsPage />;
+    if (route === '#/support')     return <SupportPage />;
     if (route === '#/multiplayer') return (
       <ProtectedRoute>
         <MultiplayerPage />

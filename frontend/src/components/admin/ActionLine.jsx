@@ -14,6 +14,9 @@ function detailText(action, t) {
   if (action.action === 'user.tier') parts.push(d.tier ? (d.expires_at ? `${d.tier} → ${d.expires_at.slice(0, 10)}` : d.tier) : t('adm_detail_default_tier'));
   if (action.action.startsWith('tier.') && d.slug) parts.push(d.slug);
   if (action.action.startsWith('announcement.') && d.title) parts.push(`« ${d.title} »`);
+  if (action.action.startsWith('support.') && d.subject) parts.push(`#${action.target_id} « ${d.subject} »`);
+  if (action.action === 'support.status' && d.status) parts.push(t(`sup_status_${d.status}`));
+  if (action.action === 'support.reply' && d.closed) parts.push(t('sup_status_closed'));
   if (d.notified) parts.push(t('adm_ann_notified', { count: d.notified }));
   if (d.kept_unlocks) parts.push(t('adm_cr_kept', { count: d.kept_unlocks }));
   if (d.seconds != null && action.action === 'chat.slow_mode') parts.push(t('adm_detail_seconds', { count: d.seconds }));

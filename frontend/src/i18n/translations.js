@@ -27,6 +27,7 @@ import { economy } from './economy.js';   // crédits, abonnements, indices (lot
 import { a4 } from './a4.js';   // messagerie, profil, annonces (lot A4)
 import { shop } from './shop.js';   // boutique, paiements Stripe, CGU
 import { design } from './design.js';
+import { support } from './support.js';   // support technique (joueur + dashboard)
 import { payments } from './payments.js';   // parcours de paiement, mes achats   // menu du compte, panneau de jeu
 
 export const translations = {
@@ -750,6 +751,7 @@ export const translations = {
     ...shop.fr,
     ...design.fr,
     ...payments.fr,
+    ...support.fr,
   },
 
   // ════════════════════════════════════════════════════════════════
@@ -1470,6 +1472,7 @@ export const translations = {
     ...shop.en,
     ...design.en,
     ...payments.en,
+    ...support.en,
   },
 };
 

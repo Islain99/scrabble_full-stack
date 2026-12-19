@@ -70,6 +70,22 @@ function NotificationItem({ n, compact = false }) {
       </div>
     );
   }
+  if (n.type === 'support_reply') {
+    // Support technique : l'équipe a répondu à une demande
+    const open = () => window.location.assign(`#/support?ticket=${n.ticket_id}`);
+    return (
+      <div className="nt-item nt-item--info">
+        <div className="nt-text">
+          <strong>🛟 {t('nt_support_reply')}</strong>
+          {n.subject && <span className="nt-sub">« {n.subject} »</span>}
+        </div>
+        <div className="nt-actions">
+          <RetroButton variant="primary" style={btn} onClick={open}>{t('ann_open')}</RetroButton>
+          <button type="button" className="fr-icon-btn" aria-label={t('mh_close')} onClick={() => nc.dismiss(n)}>✕</button>
+        </div>
+      </div>
+    );
+  }
   const text = n.type === 'friend_accepted'
     ? t('nt_friend_accepted', { name: n.from_name })
     : n.type === 'invite_declined' ? t('nt_invite_declined', { name: n.from_name }) : n.type;

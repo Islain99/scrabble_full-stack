@@ -13,6 +13,7 @@
 //   #/admin/messaging       signalements, sourdines, règles de la messagerie (lot A4)
 //   #/admin/profile         champs du profil exigés et montrés (lot A4)
 //   #/admin/publications    annonces : bandeau et notifications (lot A4)
+//   #/admin/support         support technique   #/admin/support/{id}  fil d'une demande
 
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
@@ -30,11 +31,14 @@ import AdminCredits from '../components/admin/AdminCredits';
 import AdminMessaging from '../components/admin/AdminMessaging';
 import AdminProfileFields from '../components/admin/AdminProfileFields';
 import AdminPublications from '../components/admin/AdminPublications';
+import AdminSupport, { SUPPORT_CHANGED_EVENT } from '../components/admin/AdminSupport';
+import { getSupportSummary } from '../api/supportService';
 import '../styles/admin.css';
 
 const SECTIONS = [
   { id: 'overview',      icon: '◧', ready: true },
   { id: 'users',         icon: '☺', ready: true },
+  { id: 'support',       icon: '?', ready: true },
   { id: 'journal',       icon: '≡', ready: true },
   { id: 'settings',      icon: '⚙', ready: true },
   { id: 'privacy',       icon: '§', ready: true },
@@ -62,10 +66,27 @@ function useAdminRoute() {
   return route;
 }
 
+// Demandes de support non lues : pastille du menu, rafraîchie chaque minute
+// et à chaque changement fait dans la section Support.
+function useSupportUnread(enabled) {
+  const [unread, setUnread] = useState(0);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let cancelled = false;
+    const load = () => getSupportSummary().then(s => { if (!cancelled) setUnread(s.unread); }).catch(() => {});
+    load();
+    const id = setInterval(load, 60000);
+    window.addEventListener(SUPPORT_CHANGED_EVENT, load);
+    return () => { cancelled = true; clearInterval(id); window.removeEventListener(SUPPORT_CHANGED_EVENT, load); };
+  }, [enabled]);
+  return unread;
+}
+
 export default function AdminPage() {
   const { user } = useAuth();
   const { t } = useLanguage();
   const { section, id } = useAdminRoute();
+  const supportUnread = useSupportUnread(!!user?.is_admin);
 
   if (!user?.is_admin) {
     return (
@@ -88,6 +109,7 @@ export default function AdminPage() {
   else if (section === 'messaging') body = <AdminMessaging />;
   else if (section === 'profile') body = <AdminProfileFields />;
   else if (section === 'publications') body = <AdminPublications />;
+  else if (section === 'support') body = <AdminSupport ticketId={id} />;
   else if (section === 'overview') body = <AdminOverview />;
   else body = <AdminOverview />;
 
@@ -103,6 +125,9 @@ export default function AdminPage() {
               <span className="adm-nav-icon" aria-hidden="true">{s.icon}</span>
               <span>{t(`adm_nav_${s.id}`)}</span>
               {!s.ready && <span className="adm-nav-soon">{t('adm_soon')}</span>}
+              {s.id === 'support' && supportUnread > 0 && (
+                <span className="adm-nav-count" aria-label={t('adm_sup_unread_aria', { count: supportUnread })}>{supportUnread}</span>
+              )}
             </a>
           ))}
         </ScrollFade>

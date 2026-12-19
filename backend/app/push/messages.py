@@ -17,6 +17,7 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "game_draw":       ("Égalité", "Match nul contre {name}, {me}–{them}."),
         "test":            ("Notifications activées", "Vous recevrez ici vos invitations et messages."),
         "announcement":    ("{title}", "{body}"),
+        "support_reply":   ("Support Verbatile", "L'équipe a répondu à votre demande."),
     },
     "en": {
         "game_invite":     ("Game invitation", "{name} invites you to a game of Verbatile."),
@@ -30,6 +31,7 @@ TEXTS: dict[str, dict[str, tuple[str, str]]] = {
         "game_draw":       ("Draw", "Draw against {name}, {me}–{them}."),
         "test":            ("Notifications on", "Your invitations and messages will show up here."),
         "announcement":    ("{title}", "{body}"),
+        "support_reply":   ("Verbatile support", "The team replied to your request."),
     },
 }
 

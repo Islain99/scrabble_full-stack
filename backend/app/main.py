@@ -42,6 +42,7 @@ from app.appconfig.router import router as config_router
 from app.economy.router import router as economy_router
 from app.announcements.router import router as announcements_router
 from app.billing.router import router as billing_router
+from app.support.router import router as support_router, admin_router as support_admin_router
 
 # NB : les migrations Alembic sont lancées par la commande de démarrage
 # (railway.json : `alembic upgrade head && uvicorn ...`), jamais à l'import.
@@ -105,6 +106,7 @@ async def lifespan(application: FastAPI):
                     from app.economy import models as _economy_models  # noqa — abonnements et crédits (lot A3)
                     from app.announcements import models as _ann_models  # noqa — publications (lot A4)
                     from app.billing import models as _billing_models  # noqa — paiements Stripe
+                    from app.support import models as _support_models  # noqa — support technique
                     await conn.run_sync(Base.metadata.create_all)
                 logger.info("Tables DB créées / vérifiées (mode dev).")
             else:
@@ -213,6 +215,8 @@ app.include_router(config_router,        prefix="/api/v2")
 app.include_router(economy_router,       prefix="/api/v2")
 app.include_router(announcements_router, prefix="/api/v2")
 app.include_router(billing_router, prefix="/api/v2")
+app.include_router(support_router,       prefix="/api/v2")
+app.include_router(support_admin_router, prefix="/api/v2")
 # ── Routes système ────────────────────────────────────────────────
 
 @app.get("/health", tags=["Système"])

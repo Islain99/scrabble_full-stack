@@ -43,6 +43,16 @@ class Settings(BaseSettings):
     STRIPE_AUTOMATIC_TAX: bool = False
     # Adresse du site (retour après paiement). Vide = première origine https d'ALLOWED_ORIGINS.
     PUBLIC_APP_URL: str = ""
+    # Courriels du support technique (app/core/mailer.py). Rien de défini = aucun envoi.
+    RESEND_API_KEY: str = ""              # API Resend (recommandé sur Railway)
+    SMTP_HOST: str = ""                   # ou serveur SMTP
+    SMTP_PORT: int = 587                  # 465 = SSL direct, sinon STARTTLS
+    SMTP_USER: str = ""
+    SMTP_PASSWORD: str = ""
+    SMTP_STARTTLS: bool = True
+    MAIL_FROM: str = ""                   # ex. « Verbatile <support@verbatile.app> »
+    # Boîte qui reçoit les demandes de support. Vide = les adresses d'ADMIN_EMAILS.
+    SUPPORT_EMAIL: str = ""
 
     @property
     def origins_list(self) -> list[str]:
@@ -66,6 +76,11 @@ class Settings(BaseSettings):
     @property
     def admin_emails(self) -> set[str]:
         return {e.strip().lower() for e in self.ADMIN_EMAILS.split(",") if e.strip()}
+
+    @property
+    def support_emails(self) -> list[str]:
+        raw = self.SUPPORT_EMAIL.strip() or self.ADMIN_EMAILS
+        return [e.strip() for e in raw.split(",") if e.strip()]
 
     @property
     def is_production(self) -> bool:
