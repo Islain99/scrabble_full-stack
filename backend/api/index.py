@@ -290,3 +290,26 @@ async def validate_word(word: str, language: str = Query(default=DEFAULT_GAME_LA
         raise HTTPException(status_code=400, detail=f"Langue invalide. Valeurs acceptées : {', '.join(GAME_LANGUAGES)}")
     # Méthode réelle : is_word_valid(word, language) → bool
     return {"word": word.upper(), "language": language, "valid": _engine().is_word_valid(word, language)}
+
+
+# ── /game/check-word ──────────────────────────────────────────────
+# Vérificateur de mot : sans limite, à tout moment de la partie, tant que le
+# joueur a des pièces. Le chevalet vient du serveur, pas du client.
+
+@app.post("/game/check-word/{game_id}", tags=["Jeu"])
+async def check_word_route(game_id: str, player_id: int, word: str):
+    from api.word_check import WordCheckError, check_word
+
+    engine = _engine()
+    game = await _load_game(engine, game_id)
+    if getattr(game.status, "value", game.status) == "FINISHED":
+        raise HTTPException(status_code=400, detail="La partie est terminée.")
+    player = next((p for p in game.players if p.id == player_id), None)
+    if player is None or player.is_ai:
+        raise HTTPException(status_code=404, detail="Joueur introuvable dans cette partie.")
+    if not player.rack:
+        raise HTTPException(status_code=409, detail="Votre chevalet est vide.")
+    try:
+        return check_word(engine, word, [t.letter for t in player.rack], game.language)
+    except WordCheckError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))

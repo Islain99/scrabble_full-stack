@@ -27,6 +27,7 @@ import { setPresenceActivity } from '../utils/presence';
 import { ROOM_JOINED_EVENT } from '../context/NotificationsContext';
 import { InvitationsStatus, InviteFriendsModal } from '../components/InviteFriends';
 import GameChat from '../components/chat/GameChat';
+import WordChecker, { WordCheckerButton } from '../components/WordChecker';
 import { useGameChatUnread } from '../hooks/useGameChatUnread';
 
 import Board      from '../components/Board';
@@ -285,6 +286,8 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
   const showPreview = settings?.show_preview ?? true;
   const closeResign  = useCallback(() => setConfirmResign(false), []);
   const closeHistory = useCallback(() => setShowHistory(false), []);
+  const [showChecker, setShowChecker] = useState(false);   // vérificateur de mot
+  const closeChecker = useCallback(() => setShowChecker(false), []);
 
   // Fin de partie : l'adversaire est-il déjà un ami ? (bouton « Ajouter en ami »)
   const finished = gameState?.status === 'FINISHED';
@@ -336,6 +339,16 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
     <MoveHistory open={showHistory} onClose={closeHistory} moves={gameState.moves} players={gameState.players} />
   );
   const lastMove = lastPlayedCells(gameState);
+  // Vérificateur de mot : son propre chevalet, à tout moment de la partie
+  const ownRack = gameState.players[mp.myPlayerIndex]?.rack ?? [];
+  const wordChecker = (
+    <WordChecker
+      open={showChecker}
+      onClose={closeChecker}
+      rack={ownRack}
+      onCheck={(word) => mpService.checkWord(roomId, word)}
+    />
+  );
   // Mélange : à tout moment (même pendant le tour adverse), hors mode échange
   const shuffle = () => { setSelectedRackTile(null); handleShuffleRack(); };
 
@@ -446,6 +459,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
         <JokerPicker open={!!pendingJoker} onPick={chooseJokerLetter} onCancel={cancelJoker} />
         {resignModal}
         {historyModal}
+        {wordChecker}
         <GameChat roomId={roomId} open={chatOpen} onClose={closeChat} />
         <MobileGameLayout
           top={
@@ -462,6 +476,8 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
                   label={t('mg_more')}
                   items={[
                     { icon: '⇅', label: t('mg_shuffle'), onSelect: shuffle },
+                    ...(ownRack.length > 0
+                      ? [{ icon: '🔎', label: t('wc_open'), onSelect: () => setShowChecker(true) }] : []),
                     { icon: '☰', label: t('mh_open'), onSelect: () => setShowHistory(true) },
                     { icon: '💬', label: chatUnread ? `${t('msg_game_chat')} (${chatUnread})` : t('msg_game_chat'), onSelect: () => setChatOpen(true) },
                     { icon: '✕', label: t('mp_resign'), danger: true, onSelect: () => setConfirmResign(true) },
@@ -578,6 +594,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
       <JokerPicker open={!!pendingJoker} onPick={chooseJokerLetter} onCancel={cancelJoker} />
       {resignModal}
       {historyModal}
+      {wordChecker}
       <GameChat roomId={roomId} open={chatOpen} onClose={closeChat} />
 
       <div className="dg-main">
@@ -674,6 +691,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
                 <button type="button" className="ga-hint" disabled={placed === 0 || isLoading} onClick={handleClearPlacements}>
                   <span aria-hidden="true">↺</span> {t('mg_recall')}
                 </button>
+                <WordCheckerButton disabled={ownRack.length === 0} onClick={() => setShowChecker(true)} />
               </>
             )}
           </section>

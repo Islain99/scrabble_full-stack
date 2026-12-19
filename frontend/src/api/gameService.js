@@ -71,3 +71,12 @@ export const abandonGame = async (gameId, playerId) => {
     // Retourne le GameState final (status FINISHED, winner_name = IA)
     return response.data.game_state;
 };
+
+/** Vérificateur de mot : dictionnaire de la partie + chevalet du joueur (sans limite). */
+export const checkWord = async (gameId, playerId, word) => {
+    const response = await axios.post(
+        `${API_URL}/check-word/${gameId}`, null,
+        { params: { player_id: playerId, word } }
+    );
+    return response.data;
+};

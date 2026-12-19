@@ -1059,3 +1059,47 @@ async def test_rematch_keeps_the_language(client, login, players, rtdb):
     new_code = r.json()["room_id"]
     login(players["alice"])
     assert (await client.get(f"{API}/rooms/{new_code}/preview")).json()["settings"]["language"] == "en"
+
+
+# ── Vérificateur de mot ───────────────────────────────────────────
+
+async def test_check_word_uses_own_rack_any_time(client, login, players, rtdb, sqlite_db):
+    room_id, _ = await _start_game(client, login, players)   # c'est à Alice
+    await _set_rack(sqlite_db, room_id, 0, "MAISONZ")
+    await _set_rack(sqlite_db, room_id, 1, "ABCD*EF")
+    url = f"{API}/rooms/{room_id}/check-word"
+
+    login(players["alice"])
+    r = await client.post(url, json={"word": "Maison"})
+    assert r.status_code == 200, r.text
+    assert r.json()["valid"] and r.json()["formable"]
+
+    # Bruno, hors de son tour : son chevalet à lui, pas celui d'Alice
+    login(players["bruno"])
+    writes_before = len(rtdb["set"])
+    for _ in range(10):                                        # sans limite
+        r = await client.post(url, json={"word": "maison"})
+        assert r.status_code == 200
+    body = r.json()
+    assert body["valid"] and not body["formable"]
+    assert body["joker_letters"] == ["M"] and body["missing"] == ["I", "S", "O", "N"]
+    assert len(rtdb["set"]) == writes_before                   # rien d'écrit
+    r = await client.get(f"{API}/rooms/{room_id}")
+    assert r.json()["game_state"]["current_player_index"] == 0 and r.json()["game_state"]["moves"] == []
+
+
+async def test_check_word_refusals(client, login, players, rtdb, sqlite_db):
+    async with sqlite_db() as session:
+        async with session.begin():
+            carl = User(firebase_uid="uid-carl", email="carl@test.dev", display_name="Carl")
+            session.add(carl)
+    room_id, _ = await _start_game(client, login, players)
+    url = f"{API}/rooms/{room_id}/check-word"
+    login(carl)
+    assert (await client.post(url, json={"word": "maison"})).status_code == 403
+    login(players["alice"])
+    assert (await client.post(url, json={"word": "12"})).status_code == 422
+    await _set_rack(sqlite_db, room_id, 0, "")
+    assert (await client.post(url, json={"word": "maison"})).status_code == 409
+    await client.post(f"{API}/rooms/{room_id}/resign")
+    assert (await client.post(url, json={"word": "maison"})).status_code == 409

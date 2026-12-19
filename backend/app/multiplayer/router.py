@@ -88,6 +88,7 @@ from app.push import service as push_service
 from app.friends.router import are_friends, is_blocked_between
 from app.notifications.service import expire_room_invitations, remove_notifications
 from app.multiplayer.models import (
+    CheckWordRequest,
     CreateRoomRequest,
     CreateRoomResponse,
     MultiplayerGame,
@@ -1172,3 +1173,39 @@ async def cancel_room(
     await asyncio.to_thread(_delete_rtdb, room_id)
     await remove_notifications(stale_invites)
     logger.info("Salle %s annulée par user %d", room_id, current_user.id)
+
+# ── Vérificateur de mot ───────────────────────────────────────────
+
+@router.post(
+    "/rooms/{room_id}/check-word",
+    summary="Tester un mot avec son chevalet (à volonté, ne consomme pas le tour)",
+)
+async def check_word_route(
+    room_id: str,
+    body: CheckWordRequest,
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Dictionnaire de la langue de la partie + pièces du chevalet du joueur, lues
+    en base. Lecture seule : ni le tour, ni le délai d'inactivité ne bougent.
+    """
+    from api.word_check import WordCheckError, check_word
+
+    engine = _get_engine(request)
+    room = await _get_room_or_404(_normalize_room_id(room_id), db)
+    if current_user.id not in (room.host_user_id, room.guest_user_id):
+        raise HTTPException(status_code=403, detail="Vous n'êtes pas dans cette partie.")
+    if room.status != RoomStatus.ACTIVE or not room.game_state:
+        raise HTTPException(status_code=409, detail="La partie n'est pas en cours.")
+
+    player_idx = _player_index_for_user(room.game_state, current_user.id, room)
+    rack = (room.game_state.get("players") or [{}, {}])[player_idx].get("rack") or []
+    if not rack:
+        raise HTTPException(status_code=409, detail="Votre chevalet est vide.")
+    language = room.game_state.get("language") or "fr"
+    try:
+        return check_word(engine, body.word, [t.get("letter", "") for t in rack], language)
+    except WordCheckError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
