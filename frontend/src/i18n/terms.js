@@ -7,14 +7,14 @@
 //
 // Nom du vendeur : variable VITE_LEGAL_NAME (Vercel) ; contact : VITE_PRIVACY_CONTACT.
 
-export const TERMS_VERSION = '2026-12-13';
+export const TERMS_VERSION = '2026-12-19';
 export const LEGAL_NAME = import.meta.env.VITE_LEGAL_NAME || '';
 export const LEGAL_CONTACT = import.meta.env.VITE_PRIVACY_CONTACT || '';
 
 export const terms = {
   fr: {
     title: "Conditions d'utilisation et de vente",
-    updated: 'En vigueur depuis le 13 décembre 2026',
+    updated: 'En vigueur depuis le 19 décembre 2026',
     intro: "Ces conditions encadrent l'utilisation de l'application Verbatile et les achats qu'on peut y faire "
       + "(abonnements et crédits). En créant un compte ou en faisant un achat, vous les acceptez. Elles ne "
       + "retirent aucun droit que vous accorde la loi, notamment la Loi sur la protection du consommateur du Québec.",
@@ -24,9 +24,18 @@ export const terms = {
       {
         title: 'Le service',
         items: [
-          "Le jeu, en solo comme en multijoueur, est gratuit. Les abonnements et les crédits sont facultatifs.",
+          "Le jeu, en solo comme en multijoueur, est actuellement gratuit (voir « Gratuité du service »). Les abonnements et les crédits sont facultatifs.",
           "Nous faisons évoluer l'application : des fonctions peuvent être ajoutées, modifiées ou retirées. Nous visons un service continu, sans pouvoir garantir l'absence de pannes ou d'interruptions.",
           "L'application n'est ni affiliée ni approuvée par les titulaires de la marque Scrabble®, avec laquelle Verbatile n'a aucun lien.",
+        ],
+      },
+      {
+        title: 'Gratuité du service',
+        items: [
+          "Verbatile est actuellement gratuit. Nous pouvons, à notre seule discrétion, rendre le service payant, en tout ou en partie (par exemple un abonnement pour jouer ou des fonctions réservées aux comptes payants).",
+          "Avant un tel changement, vous recevez un avis écrit au moins 60 jours (2 mois) avant son entrée en vigueur, dans l'application et par courriel à l'adresse de votre compte. L'avis indique la nature du changement, le prix, la date d'entrée en vigueur et votre droit de le refuser.",
+          "Aucun montant ne vous est facturé sans votre accord explicite au moment de l'achat.",
+          "Vous pouvez refuser le changement en cessant d'utiliser les fonctions devenues payantes ou en supprimant votre compte, sans frais ni pénalité. Les crédits achetés et les objets déjà débloqués restent acquis tant que votre compte existe.",
         ],
       },
       {
@@ -90,7 +99,7 @@ export const terms = {
       {
         title: 'Modifications de ces conditions',
         paragraphs: [
-          "Nous pouvons modifier ces conditions. La date en tête de page indique la version en vigueur. Un changement important vous est annoncé dans l'application avant d'entrer en vigueur ; pour un abonnement, les règles d'avis ci-dessus s'appliquent. Un nouvel achat demande d'accepter la version en vigueur.",
+          "Nous pouvons modifier ces conditions. La date en tête de page indique la version en vigueur. Un changement important vous est annoncé dans l'application avant d'entrer en vigueur ; pour un passage au payant ou un abonnement, les règles d'avis ci-dessus s'appliquent. Un nouvel achat demande d'accepter la version en vigueur.",
         ],
       },
       {
@@ -110,7 +119,7 @@ export const terms = {
 
   en: {
     title: 'Terms of use and sale',
-    updated: 'Effective December 13, 2026',
+    updated: 'Effective December 19, 2026',
     intro: 'These terms govern the use of the Verbatile app and the purchases you can make in it (subscriptions '
       + 'and credits). By creating an account or making a purchase, you accept them. They do not remove any right '
       + 'the law gives you, including under Québec\'s Consumer Protection Act.',
@@ -120,9 +129,18 @@ export const terms = {
       {
         title: 'The service',
         items: [
-          'The game, solo and multiplayer, is free. Subscriptions and credits are optional.',
+          'The game, solo and multiplayer, is currently free (see “Free service”). Subscriptions and credits are optional.',
           'We keep improving the app: features may be added, changed or removed. We aim for a continuous service but cannot guarantee it will be free of outages or interruptions.',
           'The app is not affiliated with or endorsed by the owners of the Scrabble® trademark, which Verbatile has no connection with.',
+        ],
+      },
+      {
+        title: 'Free service',
+        items: [
+          "Verbatile is currently free. We may, at our sole discretion, make the service paid, in whole or in part (for example a subscription to play, or features reserved for paid accounts).",
+          "Before such a change, you receive written notice at least 60 days (2 months) before it takes effect, in the app and by email at your account address. The notice states the nature of the change, the price, the effective date and your right to refuse it.",
+          "No amount is charged to you without your explicit consent at the time of purchase.",
+          "You can refuse the change by no longer using the features that became paid or by deleting your account, at no cost or penalty. Purchased credits and items already unlocked remain yours for as long as your account exists.",
         ],
       },
       {
@@ -186,7 +204,7 @@ export const terms = {
       {
         title: 'Changes to these terms',
         paragraphs: [
-          'We may change these terms. The date at the top shows the version in force. A significant change is announced in the app before it takes effect; for subscriptions, the notice rules above apply. A new purchase requires accepting the version in force.',
+          'We may change these terms. The date at the top shows the version in force. A significant change is announced in the app before it takes effect; for a move to paid service or for subscriptions, the notice rules above apply. A new purchase requires accepting the version in force.',
         ],
       },
       {

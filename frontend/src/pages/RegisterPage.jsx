@@ -4,6 +4,7 @@ import { useAuth }     from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { Card, MonoLabel, Input, RetroButton, Spinner, Divider } from '../components/ui';
 import { BrandMark, BrandMasthead } from '../components/ui/BrandLogo';
+import FreeNotice from '../components/legal/FreeNotice';
 
 const GoogleIcon = () => (
   <svg width="16" height="16" viewBox="0 0 24 24" style={{ flexShrink: 0 }}>
@@ -178,6 +179,7 @@ export default function RegisterPage() {
           {t('register_privacy_notice')}{' '}
           <a className="acc-link" href="#/privacy">{t('acc_privacy_link')}</a>
           {' · '}<a className="acc-link" href="#/terms">{t('shop_terms_link')}</a>
+          <br /><FreeNotice compact />
         </p>
 
         {/* Lien connexion */}
