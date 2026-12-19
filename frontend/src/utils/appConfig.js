@@ -24,6 +24,16 @@ export function readCachedPolicy() {
   }
 }
 
+/** Monétisation gardée par l'appareil : null si inconnue (boutique ouverte, comme avant). */
+export function readCachedMonetization() {
+  try {
+    const raw = localStorage.getItem(CONFIG_CACHE_KEY);
+    return raw ? JSON.parse(raw)?.monetization ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 export function writeCachedPolicy(config) {
   try { localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(config)); } catch { /* stockage indisponible */ }
 }

@@ -30,3 +30,18 @@ export const getBillingHealth = async () => (await api.get('/billing/admin/healt
 
 /** Admin : rattrape les achats d'un joueur → { recovered, credits, subscription } */
 export const adminSyncUser = async (userId) => (await api.post(`/billing/admin/users/${userId}/sync`)).data;
+
+/** Don à montant libre (boutique fermée) ; amount en cents → adresse Stripe Checkout. */
+export const startDonation = async (amount, language) =>
+  (await api.post('/billing/donate', { amount, language })).data.url;
+
+/** Admin : monétisation → { rules, custom, updated_at, updated_by_name, mode, limits, stats } */
+export const getMonetization = async () => (await api.get('/billing/admin/monetization')).data;
+
+/** Admin : enregistre les réglages de monétisation. */
+export const saveMonetization = async (rules, note) =>
+  (await api.put('/billing/admin/monetization', { ...rules, note: note || null })).data;
+
+/** Admin (mode test Stripe) : tous les comptes au niveau gratuit → { result, state } */
+export const resetAllTiers = async (confirm, forgetCustomers) =>
+  (await api.post('/billing/admin/monetization/reset-tiers', { confirm, forget_customers: forgetCustomers })).data;

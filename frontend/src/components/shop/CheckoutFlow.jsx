@@ -217,11 +217,12 @@ export function CheckoutReturn({ sessionId, onClose, onSettled }) {
 
   const retry = () => { setPhase('checking'); setRound(r => r + 1); };
   const sub = result?.kind === 'subscription';
+  const gift = result?.kind === 'donation';            // don (boutique fermée) : aucun crédit
   const purchase = result?.purchase;
   const tier = sub && result?.subscription?.tier_id ? tierOf(result.subscription.tier_id) : null;
   const working = phase === 'checking' || phase === 'slow';
   const titleKey = {
-    done: 'pay_done_title', pending: 'pay_pending_title', open: 'pay_open_title', expired: 'pay_open_title',
+    done: gift ? 'don_thanks_title' : 'pay_done_title', pending: 'pay_pending_title', open: 'pay_open_title', expired: 'pay_open_title',
     slow: 'pay_slow_title',
   }[phase] ?? 'pay_return_title';
 
@@ -240,12 +241,18 @@ export function CheckoutReturn({ sessionId, onClose, onSettled }) {
             <span className="pay-check-icon" aria-hidden="true">
               {phase === 'done' ? '✓' : result ? <Spinner size={12} /> : '·'}
             </span>
-            {t(sub ? 'pay_check_sub' : 'pay_check_credits')}
+            {t(sub ? 'pay_check_sub' : gift ? 'don_check_recorded' : 'pay_check_credits')}
           </li>
         </ul>
       )}
 
-      {phase === 'done' && (
+      {phase === 'done' && gift && (
+        <div className="pay-done">
+          <p className="acc-text">{t('don_thanks')}</p>
+          {purchase && <p className="pay-fine">{money({ amount: purchase.amount, currency: purchase.currency })}</p>}
+        </div>
+      )}
+      {phase === 'done' && !gift && (
         <div className="pay-done">
           {purchase?.credits > 0 && (
             <p className="pay-gain">
@@ -289,7 +296,7 @@ export function CheckoutReturn({ sessionId, onClose, onSettled }) {
         )}
         {phase !== 'checking' && phase !== 'done' && (
           <button type="button" className="pay-btn" data-autofocus={phase === 'open' || phase === 'expired' || phase === 'pending' ? true : undefined}
-                  onClick={onClose}>{t(phase === 'open' || phase === 'expired' ? 'pay_back_shop' : 'pay_close')}</button>
+                  onClick={onClose}>{t(phase === 'open' || phase === 'expired' ? (gift ? 'don_back' : 'pay_back_shop') : 'pay_close')}</button>
         )}
       </div>
     </Modal>
@@ -300,7 +307,7 @@ CheckoutReturn.propTypes = { sessionId: PropTypes.string.isRequired, onClose: Pr
 
 // ── Retour « annulé » ─────────────────────────────────────────────
 
-export function CheckoutCanceled({ onClose }) {
+export function CheckoutCanceled({ onClose, backLabel }) {
   const { t } = useLanguage();
   return (
     <Modal labelledBy="pay-canceled-title" onClose={onClose}>
@@ -308,10 +315,10 @@ export function CheckoutCanceled({ onClose }) {
       <h2 id="pay-canceled-title" className="pay-title">{t('pay_canceled_title')}</h2>
       <p className="acc-text">{t('pay_canceled')}</p>
       <div className="pay-actions">
-        <button type="button" className="pay-btn pay-btn--primary" data-autofocus onClick={onClose}>{t('pay_back_shop')}</button>
+        <button type="button" className="pay-btn pay-btn--primary" data-autofocus onClick={onClose}>{backLabel ?? t('pay_back_shop')}</button>
       </div>
     </Modal>
   );
 }
 
-CheckoutCanceled.propTypes = { onClose: PropTypes.func.isRequired };
+CheckoutCanceled.propTypes = { onClose: PropTypes.func.isRequired, backLabel: PropTypes.string };

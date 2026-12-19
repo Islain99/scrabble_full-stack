@@ -13,6 +13,10 @@
 #     le webhook. Le webhook reste nécessaire pour les renouvellements, les
 #     résiliations et les remboursements. Les deux chemins sont idempotents.
 #   - sync_customer rattrape tout achat manqué (webhook absent ou en panne).
+#   - Dons (boutique fermée, voir monetization.py) : Checkout (mode payment) à
+#     montant libre ; enregistrés comme achats « donation », sans crédits.
+#   - reset_all_to_free (dashboard, clé de test seulement) : tous les comptes
+#     reviennent au niveau gratuit, abonnements de test résiliés chez Stripe.
 #
 # Les prix (montant, devise, périodicité) vivent dans Stripe ; l'application ne
 # garde que leurs identifiants (price_…). Aucun numéro de carte ne passe par nous.
@@ -154,12 +158,12 @@ async def ensure_customer(db: AsyncSession, user: User) -> str:
     return user.stripe_customer_id
 
 
-def _return_urls() -> tuple[str, str]:
+def _return_urls(page: str = "shop") -> tuple[str, str]:
     # Stripe remplace {CHECKOUT_SESSION_ID} ; il est placé dans la vraie chaîne de
     # requête (avant le #) pour que la page de retour puisse confirmer le paiement.
     base = get_settings().public_app_url
-    return (f"{base}/?checkout_session={{CHECKOUT_SESSION_ID}}#/shop?checkout=success",
-            f"{base}/#/shop?checkout=canceled")
+    return (f"{base}/?checkout_session={{CHECKOUT_SESSION_ID}}#/{page}?checkout=success",
+            f"{base}/#/{page}?checkout=canceled")
 
 
 def _accept_terms(user: User, version: str) -> None:
@@ -169,8 +173,8 @@ def _accept_terms(user: User, version: str) -> None:
     user.terms_accepted_at = datetime.now(timezone.utc)
 
 
-def _common_params(user: User, customer: str, language: Optional[str]) -> dict:
-    success, cancel = _return_urls()
+def _common_params(user: User, customer: str, language: Optional[str], page: str = "shop") -> dict:
+    success, cancel = _return_urls(page)
     params: dict[str, Any] = {
         "customer": customer,
         "client_reference_id": str(user.id),
@@ -222,6 +226,32 @@ async def checkout_credits(db: AsyncSession, user: User, pack: CreditPack, terms
         "metadata": {"user_id": str(user.id), "pack_id": str(pack.id), "kind": "credits"},
         "invoice_creation": {"enabled": True},          # reçu PDF envoyé par Stripe
     }
+    session = await client().v1.checkout.sessions.create_async(params=params)
+    return session["url"]
+
+
+DONATION_NAME = {"fr": "Soutien à Verbatile", "en": "Support Verbatile"}
+
+
+async def checkout_donation(db: AsyncSession, user: User, amount: int, language: Optional[str]) -> str:
+    """Don à montant libre (boutique fermée) : paiement unique, aucun crédit en échange."""
+    from app.billing import monetization
+    if not monetization.DONATION_MIN <= amount <= monetization.DONATION_MAX:
+        raise BillingError(f"Le don va de {monetization.DONATION_MIN // 100} $ à {monetization.DONATION_MAX // 100} $.", 422)
+    customer = await ensure_customer(db, user)
+    name = DONATION_NAME["en" if (language or "").startswith("en") else "fr"]
+    params = _common_params(user, customer, language, page="donate") | {
+        "mode": "payment",
+        "submit_type": "donate",
+        "line_items": [{"quantity": 1, "price_data": {
+            "currency": monetization.DONATION_CURRENCY,
+            "unit_amount": amount,
+            "product_data": {"name": name},
+        }}],
+        "metadata": {"user_id": str(user.id), "kind": "donation"},
+        "invoice_creation": {"enabled": True},          # reçu envoyé par Stripe
+    }
+    params.pop("allow_promotion_codes", None)
     session = await client().v1.checkout.sessions.create_async(params=params)
     return session["url"]
 
@@ -345,10 +375,29 @@ async def _record_purchase(db: AsyncSession, user: User, **fields) -> Optional[P
     return purchase
 
 
+async def _donation_paid(db: AsyncSession, session: dict) -> None:
+    """Don payé : enregistré dans les achats du joueur (aucun crédit)."""
+    user = await _user_for(db, session)
+    if user is None:
+        logger.error("Don %s : joueur introuvable", _get(session, "id"))
+        return
+    purchase = await _record_purchase(
+        db, user, kind="donation", stripe_ref=_get(session, "id"),
+        stripe_payment_intent=_get(session, "payment_intent"),
+        description="Don", amount=_get(session, "amount_total", default=0),
+        currency=str(_get(session, "currency", default="cad")).upper(), credits=0,
+    )
+    if purchase is not None:
+        logger.info("Don de %d cents du joueur %d", purchase.amount, user.id)
+
+
 async def _credits_paid(db: AsyncSession, session: dict) -> None:
-    """Pack de crédits payé : achat enregistré, crédits versés (une seule fois)."""
+    """Pack de crédits payé : achat enregistré, crédits versés (une seule fois). Un don passe aussi par ici."""
     if _get(session, "payment_status") not in ("paid", "no_payment_required"):
         return                                    # paiement différé : checkout.session.async_payment_succeeded
+    if _get(session, "metadata", "kind") == "donation":
+        await _donation_paid(db, session)
+        return
     user = await _user_for(db, session)
     pack_id = _get(session, "metadata", "pack_id")
     pack = await db.get(CreditPack, int(pack_id)) if pack_id and str(pack_id).isdigit() else None
@@ -528,7 +577,9 @@ async def confirm_checkout(db: AsyncSession, user: User, session_id: str) -> dic
         raise BillingError("Paiement introuvable.", 404)
 
     mode = _get(session, "mode")
-    out: dict[str, Any] = {"kind": "subscription" if mode == "subscription" else "credits",
+    kind = ("subscription" if mode == "subscription"
+            else "donation" if _get(session, "metadata", "kind") == "donation" else "credits")
+    out: dict[str, Any] = {"kind": kind,
                            "state": "processing", "purchase": None}
     status, paid = _get(session, "status"), _get(session, "payment_status")
     if status == "expired":
@@ -777,3 +828,44 @@ async def health(db: AsyncSession, api_base: str) -> dict:
     else:
         checks.append(_check("url", "ok", "Adresse de retour après paiement", site))
     return {"mode": mode, "checks": checks, "webhook_url": expected}
+
+
+# ── Remise au niveau gratuit (dashboard, mode test seulement) ─────
+
+async def reset_all_to_free(db: AsyncSession, *, forget_customers: bool) -> dict:
+    """
+    Tous les comptes reviennent au niveau gratuit : niveaux payés et offerts retirés,
+    abonnements Stripe de test résiliés tout de suite (sinon le prochain
+    renouvellement de test rendrait le niveau). forget_customers efface aussi les
+    clients Stripe de test, qui n'existent pas en mode réel.
+    Refusé avec une clé réelle : de vrais abonnés seraient touchés.
+    """
+    if key_mode() != "test":
+        raise BillingError("Réservé au mode test de Stripe : la clé actuelle n'est pas une clé de test.", 409)
+    cond = [User.tier_id.is_not(None), User.stripe_subscription_id.is_not(None), User.tier_source.is_not(None)]
+    if forget_customers:
+        cond.append(User.stripe_customer_id.is_not(None))
+    users = list((await db.execute(select(User).where(or_(*cond)))).scalars())
+    out = {"accounts": 0, "tiers_removed": 0, "stripe_canceled": 0, "stripe_failed": 0, "customers_forgotten": 0}
+    for user in users:
+        if user.stripe_subscription_id and user.stripe_status in ACTIVE_STATUSES:
+            try:
+                await client().v1.subscriptions.cancel_async(user.stripe_subscription_id)
+                out["stripe_canceled"] += 1
+            except Exception as exc:              # déjà résilié, supprimé du tableau de bord Stripe…
+                logger.warning("Abonnement de test %s non résilié : %s", user.stripe_subscription_id, exc)
+                out["stripe_failed"] += 1
+        if user.tier_id is not None:
+            out["tiers_removed"] += 1
+        user.tier_id = None
+        user.tier_expires_at = None
+        user.tier_source = None
+        user.stripe_subscription_id = None
+        user.stripe_status = None
+        user.stripe_cancel_at_period_end = False
+        if forget_customers and user.stripe_customer_id:
+            user.stripe_customer_id = None
+            out["customers_forgotten"] += 1
+        out["accounts"] += 1
+    await db.flush()
+    return out

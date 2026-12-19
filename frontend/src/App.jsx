@@ -11,7 +11,7 @@ import { InviteBanner } from './components/Notifications';
 import { ThemeProvider }    from './context/ThemeContext';
 import { SettingsProvider, useSettings } from './context/SettingsContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
-import { AppConfigProvider } from './context/AppConfigContext';
+import { AppConfigProvider, useShopOpen } from './context/AppConfigContext';
 import { EconomyProvider } from './context/EconomyContext';
 
 import Navbar         from './components/Navbar';
@@ -40,6 +40,8 @@ const AdminPage       = lazy(() => import('./pages/AdminPage'));
 const CreditsPage     = lazy(() => import('./pages/CreditsPage'));
 const ShopPage        = lazy(() => import('./pages/ShopPage'));
 const PurchasesPage        = lazy(() => import('./pages/PurchasesPage'));
+// Monétisation désactivée par l'administrateur : la page Don remplace la boutique
+const DonatePage      = lazy(() => import('./pages/DonatePage'));
 const TermsPage       = lazy(() => import('./pages/TermsPage'));
 // Support technique : ouvert aux invités (problème de connexion…)
 const SupportPage     = lazy(() => import('./pages/SupportPage'));
@@ -121,6 +123,7 @@ function Router() {
   const hash = useHashRoute();
   // Paramètres après « ? » ignorés pour le choix de la page (ex. #/multiplayer?code=ABC234)
   const route = hash.split('?')[0];
+  const shopOpen = useShopOpen();
 
   const renderPage = () => {
     if (route === '#/login')       return <LoginPage />;
@@ -145,9 +148,10 @@ function Router() {
         <CreditsPage />
       </ProtectedRoute>
     );
-    if (route === '#/shop') return (
+    // Boutique ouverte ou page Don, selon le dashboard (les deux adresses mènent au bon endroit)
+    if (route === '#/shop' || route === '#/donate') return (
       <ProtectedRoute>
-        <ShopPage />
+        {shopOpen ? <ShopPage /> : <DonatePage />}
       </ProtectedRoute>
     );
     if (route === '#/purchases') return (

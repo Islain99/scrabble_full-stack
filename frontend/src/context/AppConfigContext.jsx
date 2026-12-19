@@ -5,9 +5,10 @@
 //   2. Puis GET /config, et de nouveau toutes les 5 minutes et au retour sur l'onglet
 // Le serveur applique aussi la politique : ce contexte sert à l'affichage
 // (réglages masqués, grisés, options retirées) et aux choix faits hors connexion.
+// Il porte aussi la monétisation : boutique ouverte, ou page « Don » à la place.
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getPublicConfig } from '../api/configService';
-import { readCachedPolicy, ruleOf, writeCachedPolicy } from '../utils/appConfig';
+import { readCachedMonetization, readCachedPolicy, ruleOf, writeCachedPolicy } from '../utils/appConfig';
 
 const AppConfigContext = createContext(null);
 
@@ -16,6 +17,7 @@ const MIN_GAP_MS = 30 * 1000;              // pas plus d'une requête toutes les
 
 export function AppConfigProvider({ children }) {
   const [policy, setPolicy] = useState(readCachedPolicy);
+  const [monetization, setMonetization] = useState(readCachedMonetization);
   const lastFetch = useRef(0);
 
   const reload = useCallback(async (force = false) => {
@@ -25,6 +27,7 @@ export function AppConfigProvider({ children }) {
       const config = await getPublicConfig();
       writeCachedPolicy(config);
       setPolicy(config.settings ?? null);
+      setMonetization(config.monetization ?? null);
     } catch {
       /* hors ligne ou serveur indisponible : la politique gardée reste valable */
     }
@@ -41,10 +44,13 @@ export function AppConfigProvider({ children }) {
   const value = useMemo(() => ({
     policy,
     reload,
+    monetization,
+    // Inconnue (hors ligne, serveur d'avant) : boutique ouverte, comme avant
+    shopOpen: monetization?.enabled !== false,
     rule: (key) => ruleOf(policy, key),
     isHidden: (key) => ruleOf(policy, key).mode === 'hidden',
     isLocked: (key) => ruleOf(policy, key).mode === 'locked',
-  }), [policy, reload]);
+  }), [policy, reload, monetization]);
 
   return <AppConfigContext.Provider value={value}>{children}</AppConfigContext.Provider>;
 }
@@ -57,3 +63,9 @@ export const useAppConfig = () => {
 
 /** Variante sans erreur hors du provider (null) : contextes de base, bancs d'essai. */
 export const useAppConfigOptional = () => useContext(AppConfigContext);
+
+/** Boutique ouverte ? (true hors du provider ou si la monétisation est inconnue) */
+export const useShopOpen = () => {
+  const ctx = useContext(AppConfigContext);
+  return ctx ? ctx.shopOpen : true;
+};

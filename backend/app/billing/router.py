@@ -3,6 +3,7 @@
 #   GET  /billing/offers                 niveaux et packs en vente, avec leurs prix (public)
 #   GET  /billing/me                     mon abonnement et mes achats
 #   POST /billing/checkout               ouvre un paiement Stripe Checkout → {url}
+#   POST /billing/donate                 ouvre un don Stripe Checkout (boutique fermée) → {url}
 #   GET  /billing/checkout/{session_id}  retour de Stripe : confirme et verse (sans attendre le webhook)
 #   POST /billing/sync                   relit mes achats chez Stripe (rattrapage)
 #   GET  /billing/purchases/{id}/receipt reçu Stripe d'un achat → {url}
@@ -10,6 +11,9 @@
 #   POST /billing/webhook                événements Stripe (signature vérifiée)
 #   GET  /billing/admin/health           vérifications de la configuration (admin)
 #   POST /billing/admin/users/{id}/sync  rattrapage des achats d'un joueur (admin)
+#   GET  /billing/admin/monetization     boutique ouverte ou page Don, réglages du don (admin)
+#   PUT  /billing/admin/monetization     modifier ces réglages (admin)
+#   POST /billing/admin/monetization/reset-tiers  tous les comptes au niveau gratuit (admin, clé de test)
 from __future__ import annotations
 
 import json
@@ -25,7 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.deps import log_action, require_admin
 from app.auth.dependencies import get_current_user
-from app.billing import service
+from app.billing import monetization, service
 from app.billing.models import CreditPack, Purchase
 from app.db.database import get_db
 from app.db.models import User
@@ -71,6 +75,7 @@ class PackOfferOut(BaseModel):
 
 class OffersOut(BaseModel):
     enabled: bool
+    monetization: bool = True          # False : boutique fermée par l'administrateur (page Don)
     terms_version: str
     tiers: list[TierOfferOut]
     packs: list[PackOfferOut]
@@ -103,7 +108,7 @@ class PurchaseOut(BaseModel):
 
 class ConfirmOut(BaseModel):
     state: Literal["done", "processing", "pending", "open", "expired"]
-    kind: Literal["credits", "subscription"]
+    kind: Literal["credits", "subscription", "donation"]
     purchase: Optional[PurchaseOut] = None
     credits: int                    # solde après
     subscription: "SubscriptionOut"
@@ -155,6 +160,14 @@ class UrlOut(BaseModel):
     url: str
 
 
+class DonateIn(BaseModel):
+    amount: int = Field(ge=monetization.DONATION_MIN, le=monetization.DONATION_MAX)    # cents
+    language: Optional[str] = Field(default=None, max_length=8)
+
+
+SHOP_CLOSED = "La boutique est fermée : les abonnements et les packs ne sont plus en vente."
+
+
 def _subscription(user: User) -> SubscriptionOut:
     view = service.subscription_view(user)
     view["period_end"] = _as_utc(view["period_end"])
@@ -170,6 +183,8 @@ def _error(exc: service.BillingError) -> HTTPException:
 @router.get("/offers", response_model=OffersOut, summary="Niveaux et packs en vente")
 async def offers(response: Response, db: AsyncSession = Depends(get_db)):
     response.headers["Cache-Control"] = "public, max-age=60"
+    if not (await monetization.get_rules(db)).enabled:
+        return OffersOut(enabled=False, monetization=False, terms_version=service.TERMS_VERSION, tiers=[], packs=[])
     if not service.enabled():
         return OffersOut(enabled=False, terms_version=service.TERMS_VERSION, tiers=[], packs=[])
     tiers = [t for t in await economy.tiers(db) if not t.is_default and (t.stripe_price_monthly or t.stripe_price_yearly)]
@@ -213,6 +228,8 @@ async def billing_me(user: User = Depends(get_current_user), db: AsyncSession = 
 
 @router.post("/checkout", response_model=UrlOut, summary="Ouvrir un paiement Stripe")
 async def checkout(body: CheckoutIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    if not (await monetization.get_rules(db)).enabled:
+        raise HTTPException(status_code=403, detail=SHOP_CLOSED)
     try:
         if body.kind == "subscription":
             tier = await db.get(SubscriptionTier, body.tier_id)
@@ -227,6 +244,16 @@ async def checkout(body: CheckoutIn, user: User = Depends(get_current_user), db:
     except service.BillingError as exc:
         raise _error(exc)
     return UrlOut(url=url)
+
+
+@router.post("/donate", response_model=UrlOut, summary="Faire un don (boutique fermée)")
+async def donate(body: DonateIn, user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    if (await monetization.get_rules(db)).enabled:
+        raise HTTPException(status_code=409, detail="Les dons sont proposés quand la boutique est fermée.")
+    try:
+        return UrlOut(url=await service.checkout_donation(db, user, body.amount, body.language))
+    except service.BillingError as exc:
+        raise _error(exc)
 
 
 @router.post("/portal", response_model=UrlOut, summary="Gérer mon abonnement (portail Stripe)")
@@ -318,6 +345,108 @@ async def admin_sync(user_id: int, admin: User = Depends(require_admin), db: Asy
     await db.flush()
     await db.refresh(user)
     return SyncOut(recovered=recovered, credits=user.credits or 0, subscription=_subscription(user))
+
+
+# ── Monétisation (dashboard) ──────────────────────────────────────
+
+from app.appconfig import service as config_service  # noqa: E402
+
+
+class MonetizationAdminOut(BaseModel):
+    rules: dict
+    custom: bool
+    updated_at: Optional[datetime] = None
+    updated_by_name: Optional[str] = None
+    mode: Optional[str]                 # test | live | None (Stripe non configuré)
+    limits: dict
+    stats: dict
+
+
+class MonetizationAdminIn(monetization.MonetizationRules):
+    note: Optional[str] = Field(default=None, max_length=200)
+
+
+class ResetTiersIn(BaseModel):
+    confirm: str                        # « GRATUIT » : protège d'un clic malheureux
+    forget_customers: bool = True
+
+
+class ResetTiersOut(BaseModel):
+    result: dict
+    state: MonetizationAdminOut
+
+
+async def _monetization_out(db: AsyncSession) -> MonetizationAdminOut:
+    from sqlalchemy import func
+    config_service.invalidate()
+    rules = await monetization.get_rules(db)
+    row = await db.get(config_service.AppConfig, monetization.MONETIZATION_KEY)
+    name = None
+    if row is not None and row.updated_by:
+        admin = await db.get(User, row.updated_by)
+        name = admin.display_name if admin else None
+
+    async def count(*where) -> int:
+        return (await db.execute(select(func.count(User.id)).where(*where))).scalar_one()
+
+    donations = (await db.execute(
+        select(Purchase.currency, func.count(Purchase.id), func.coalesce(func.sum(Purchase.amount), 0))
+        .where(Purchase.kind == "donation", Purchase.status == "paid").group_by(Purchase.currency)
+    )).all()
+    stats = {
+        "paid_subscriptions": await count(User.stripe_subscription_id.is_not(None),
+                                          User.stripe_status.in_(service.ACTIVE_STATUSES)),
+        "admin_tiers": await count(User.tier_id.is_not(None), User.tier_source == "admin"),
+        "with_tier": await count(User.tier_id.is_not(None)),
+        "stripe_customers": await count(User.stripe_customer_id.is_not(None)),
+        "donations": [{"currency": c, "count": n, "amount": int(a)} for c, n, a in donations],
+    }
+    return MonetizationAdminOut(
+        rules=rules.model_dump(), custom=row is not None,
+        updated_at=_as_utc(row.updated_at) if row else None, updated_by_name=name,
+        mode=service.key_mode() if service.enabled() else None,
+        limits={"min": monetization.DONATION_MIN, "max": monetization.DONATION_MAX,
+                "currency": monetization.DONATION_CURRENCY.upper()},
+        stats=stats,
+    )
+
+
+@router.get("/admin/monetization", response_model=MonetizationAdminOut, summary="Monétisation (admin)")
+async def get_monetization(_admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    return await _monetization_out(db)
+
+
+@router.put("/admin/monetization", response_model=MonetizationAdminOut, summary="Modifier la monétisation (admin)")
+async def put_monetization(body: MonetizationAdminIn, admin: User = Depends(require_admin),
+                           db: AsyncSession = Depends(get_db)):
+    config_service.invalidate()
+    before = (await monetization.get_rules(db)).model_dump()
+    rules = monetization.MonetizationRules(**body.model_dump(exclude={"note"}))
+    after = rules.model_dump()
+    await config_service.save(db, monetization.MONETIZATION_KEY, after, admin.id)
+    details: dict = {"changed": [k for k in after if after[k] != before[k]], "enabled": rules.enabled}
+    if body.note and body.note.strip():
+        details["reason"] = body.note.strip()[:200]
+    action = ("config.monetization" if before["enabled"] == rules.enabled
+              else "config.monetization_on" if rules.enabled else "config.monetization_off")
+    log_action(db, admin, action, target_type="config", details=details)
+    await db.flush()
+    return await _monetization_out(db)
+
+
+@router.post("/admin/monetization/reset-tiers", response_model=ResetTiersOut,
+             summary="Remettre tous les comptes au niveau gratuit (admin, mode test)")
+async def reset_tiers(body: ResetTiersIn, admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    if body.confirm.strip().upper() != "GRATUIT":
+        raise HTTPException(status_code=422, detail="Tapez GRATUIT pour confirmer.")
+    try:
+        result = await service.reset_all_to_free(db, forget_customers=body.forget_customers)
+    except service.BillingError as exc:
+        raise _error(exc)
+    log_action(db, admin, "billing.reset_tiers", target_type="config",
+               details={**result, "forget_customers": body.forget_customers})
+    await db.flush()
+    return ResetTiersOut(result=result, state=await _monetization_out(db))
 
 
 # Journal d'audit : au plus une ligne par minute pour les webhooks refusés
