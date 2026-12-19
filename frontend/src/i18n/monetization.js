@@ -5,6 +5,18 @@
 export const monetization = {
   fr: {
     // Menu et page Don
+    // Mention de gratuité (components/legal/FreeNotice.jsx, FAQ du support)
+    free_title:              'Gratuit aujourd\'hui, sans surprise demain',
+    free_text:               'Verbatile est gratuit. Il pourra devenir payant, en tout ou en partie, à la seule discrétion de Verbatile. Dans ce cas, les joueurs seront prévenus au moins 2 mois (60 jours) à l\'avance, dans l\'application et par courriel. Aucun paiement ne sera prélevé sans accord explicite, et les crédits et objets déjà obtenus restent acquis.',
+    free_short:              'Verbatile est gratuit ; s\'il devient payant, les joueurs seront prévenus au moins 2 mois à l\'avance.',
+    free_terms_link:         'Détails dans les conditions d\'utilisation',
+    faq_title:               'Questions fréquentes',
+    faq_free_q:              'Verbatile est-il gratuit ?',
+    faq_free_a:              'Oui. Le jeu, en solo comme en multijoueur, est gratuit. Les achats et les dons sont facultatifs.',
+    faq_paid_q:              'Verbatile peut-il devenir payant ?',
+    faq_paid_a:              'C\'est possible : Verbatile se réserve le droit de rendre le service payant, en tout ou en partie. Si cela arrive, vous serez prévenu au moins 2 mois (60 jours) avant, dans l\'application et par courriel, avec la nature du changement, le prix et la date. La loi québécoise exige au moins 30 jours : nous nous engageons au double.',
+    faq_keep_q:              'Et si je ne veux pas payer ?',
+    faq_keep_a:              'Rien ne vous sera facturé sans votre accord explicite. Vous pourrez refuser le changement et fermer votre compte sans frais. Les crédits et objets déjà obtenus restent sur votre compte.',
     nav_donate:              'Faire un don',
     don_title:               'Soutenir Verbatile',
     don_subtitle:            'Un jeu sans abonnement, porté par ses joueurs',
@@ -78,6 +90,18 @@ export const monetization = {
   },
 
   en: {
+    // Free-service notice (components/legal/FreeNotice.jsx, support FAQ)
+    free_title:              'Free today, no surprises tomorrow',
+    free_text:               'Verbatile is free. It may become paid, in whole or in part, at Verbatile\'s sole discretion. If that happens, players will be notified at least 2 months (60 days) in advance, in the app and by email. No payment will be taken without explicit consent, and credits and items already obtained are kept.',
+    free_short:              'Verbatile is free; if it ever becomes paid, players will be notified at least 2 months in advance.',
+    free_terms_link:         'Details in the terms of use',
+    faq_title:               'Frequently asked questions',
+    faq_free_q:              'Is Verbatile free?',
+    faq_free_a:              'Yes. The game, solo and multiplayer, is free. Purchases and donations are optional.',
+    faq_paid_q:              'Could Verbatile become paid?',
+    faq_paid_a:              'It could: Verbatile reserves the right to make the service paid, in whole or in part. If that happens, you will be notified at least 2 months (60 days) ahead, in the app and by email, with the nature of the change, the price and the date. Québec law requires at least 30 days: we commit to twice that.',
+    faq_keep_q:              'What if I don\'t want to pay?',
+    faq_keep_a:              'Nothing will be charged without your explicit consent. You will be able to refuse the change and close your account at no cost. Credits and items you already have stay on your account.',
     nav_donate:              'Donate',
     don_title:               'Support Verbatile',
     don_subtitle:            'A game with no subscription, carried by its players',

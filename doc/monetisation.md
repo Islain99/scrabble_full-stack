@@ -26,3 +26,18 @@ en base : boutique ouverte, comme avant.
 tous les comptes (payés et offerts), résilie leurs abonnements de test chez
 Stripe et, au choix, oublie les clients Stripe de test. Crédits et historique
 des achats inchangés. Journal : `billing.reset_tiers`.
+
+## Mention de gratuité
+
+Verbatile est gratuit, mais pourra devenir payant (en tout ou en partie) à la discrétion de l'exploitant.
+Promesse faite aux joueurs : **avis écrit au moins 60 jours (2 mois) avant**, dans l'application et par
+courriel, avec la nature du changement, le prix, la date et le droit de refuser ; rien n'est facturé sans
+accord explicite ; crédits et objets déjà obtenus restent acquis.
+
+- Minimum légal au Québec : 30 jours (Loi sur la protection du consommateur, art. 11.2, modification
+  unilatérale d'un contrat de consommation). On promet le double.
+- Où la mention apparaît : CGU (section « Gratuité du service », `frontend/src/i18n/terms.js`, version
+  2026-12-19), page Don (`components/legal/FreeNotice.jsx`), FAQ de la page Support
+  (`components/support/SupportFaq.jsx`), inscription et pied de la boutique (version courte).
+- Pour passer au payant : publier une annonce (bandeau + notification) et envoyer le courriel au moins
+  60 jours avant la date, puis mettre à jour les CGU.

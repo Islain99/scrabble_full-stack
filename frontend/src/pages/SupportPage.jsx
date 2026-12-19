@@ -14,6 +14,7 @@ import {
 } from '../api/supportService';
 import { errorOf, formatDate, formatRelative } from '../components/admin/adminUtils';
 import { StatusTag, Thread } from '../components/support/SupportParts';
+import SupportFaq from '../components/support/SupportFaq';
 import '../styles/support.css';
 
 const EMPTY = { category: 'bug', subject: '', message: '', email: '', name: '' };
@@ -221,6 +222,8 @@ export default function SupportPage() {
                 </Card.Body>
               </Card>
             )}
+
+            <SupportFaq />
           </>
         )}
       </div>

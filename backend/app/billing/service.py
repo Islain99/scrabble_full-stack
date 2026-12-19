@@ -40,7 +40,7 @@ from app.economy.models import SubscriptionTier
 logger = logging.getLogger(__name__)
 
 # Version des conditions d'utilisation (date du texte, frontend/src/i18n/terms.js)
-TERMS_VERSION = "2026-12-13"
+TERMS_VERSION = "2026-12-19"
 
 # Un renouvellement peut arriver avec un peu de retard : le niveau reste actif
 # quelques jours après la fin de période, le temps que Stripe confirme le paiement.

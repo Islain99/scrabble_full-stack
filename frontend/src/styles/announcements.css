@@ -1,0 +1,155 @@
+/* ═══════════════════════════════════════════════════════════════
+   BANDEAU DES ANNONCES (lot A4) — components/AnnouncementBar.jsx
+
+   Carte flottante sous la barre de navigation, teintée par le type
+   d'annonce (--ann-c) : filet dégradé à gauche, pastille d'icône,
+   étiquette du type, aperçu sur une ligne qu'on déplie, bouton plein
+   « Voir », pagination à points. Couleurs : variables du thème
+   (toutes les palettes, clair et sombre). Niveaux d'animation :
+   html[data-motion] (motion.css) et prefers-reduced-motion.
+   ═══════════════════════════════════════════════════════════════ */
+
+.ann {
+  --ann-c: var(--tobacco);
+  --ann-ink: color-mix(in srgb, var(--ann-c) 62%, var(--text-primary));
+  padding: 10px 1.5rem 0;
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .22s var(--ease-out, ease), opacity .22s, padding .22s;
+}
+.ann[data-kind="event"]       { --ann-c: var(--gold); --ann-ink: color-mix(in srgb, var(--gold-dk) 75%, var(--text-primary)); }
+.ann[data-kind="update"]      { --ann-c: var(--blue); }
+.ann[data-kind="maintenance"] { --ann-c: var(--brick); }
+.ann[data-kind="promo"]       { --ann-c: var(--olive); }
+.ann[data-leaving] { grid-template-rows: 0fr; opacity: 0; padding-top: 0; }
+
+@keyframes annIn    { from { opacity: 0; transform: translateY(-10px) scale(.985); } }
+@keyframes annBadge { from { transform: scale(.3) rotate(-25deg); } 65% { transform: scale(1.15) rotate(6deg); } }
+@keyframes annSheen { from { transform: translateX(-100%); } to { transform: translateX(260%); } }
+
+.ann-card {
+  position: relative; overflow: hidden; min-height: 0;
+  box-sizing: border-box; max-width: 1240px; width: 100%; margin: 0 auto;
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px;
+  padding: 10px 12px 10px 18px;
+  border: 1px solid color-mix(in srgb, var(--ann-c) 28%, var(--border-muted));
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 160% at 0% 0%, color-mix(in srgb, var(--ann-c) 13%, transparent) 0%, transparent 55%),
+    var(--bg-card);
+  box-shadow: 0 10px 28px -16px color-mix(in srgb, var(--ann-c) 70%, transparent), 0 1px 3px rgba(43, 16, 36, .08);
+  font-family: var(--font-ui, system-ui, sans-serif);
+  animation: annIn .42s var(--ease-spring, ease-out) both;
+}
+/* Filet coloré à gauche */
+.ann-card::before {
+  content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  background: linear-gradient(180deg, var(--ann-c), color-mix(in srgb, var(--ann-c) 45%, var(--gold)));
+}
+/* Reflet qui traverse la carte à l'arrivée */
+.ann-card::after {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 35%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--bg-card) 70%, white 30%) 50%, transparent);
+  opacity: .55; transform: translateX(-100%);
+  animation: annSheen 1.1s .25s var(--ease-out, ease) both;
+}
+
+.ann-badge {
+  display: grid; place-items: center; width: 38px; height: 38px; flex-shrink: 0;
+  border-radius: 12px; font-size: 1.15rem; line-height: 1;
+  background: color-mix(in srgb, var(--ann-c) 16%, var(--bg-card));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ann-c) 30%, transparent);
+  animation: annBadge .55s .08s var(--ease-bounce, ease-out) both;
+}
+
+.ann-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ann-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.ann-kind {
+  padding: 2px 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--ann-c) 15%, var(--bg-card));
+  color: var(--ann-ink);
+  font-family: 'DM Mono', monospace; font-size: 0.62rem; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.ann-title {
+  font-family: var(--font-display, Georgia, serif); font-weight: 700; font-size: 1rem; line-height: 1.25;
+  color: var(--text-primary);
+}
+
+/* Aperçu sur une ligne ; un clic déplie tout le texte */
+.ann-body {
+  display: flex; align-items: baseline; gap: 8px; min-width: 0; width: 100%;
+  padding: 0; border: none; background: none; cursor: pointer; text-align: left; color: inherit; font: inherit;
+p.ann-body { margin: 0; cursor: default; }
+}
+.ann-body-text {
+  flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+  font-size: 0.86rem; line-height: 1.5; color: var(--text-secondary);
+}
+.ann-card[data-open] .ann-body { flex-direction: column; gap: 2px; }
+.ann-card[data-open] .ann-body-text { white-space: pre-line; overflow: visible; animation: fxFade .25s both; }
+.ann-more {
+  flex-shrink: 0; font-size: 0.78rem; font-weight: 600; color: var(--ann-ink);
+  text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--ann-c) 45%, transparent);
+}
+.ann-body:hover .ann-more { text-decoration-color: currentColor; }
+
+.ann-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.ann-link {
+  display: inline-flex; align-items: center; gap: 2px; padding: 7px 14px; border-radius: 999px; white-space: nowrap;
+  background: var(--bg-invert); color: var(--text-invert); text-decoration: none;
+  font-size: 0.8rem; font-weight: 600;
+  box-shadow: 0 4px 12px -6px var(--bg-invert);
+  transition: transform .18s var(--ease-bounce, ease), box-shadow .18s, background .18s;
+}
+.ann-link:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--bg-invert) 82%, var(--ann-c)); box-shadow: 0 8px 16px -8px var(--bg-invert); }
+.ann-link:active { transform: translateY(1px) scale(.98); }
+
+.ann-pager { display: flex; align-items: center; gap: 2px; }
+.ann-dots { display: inline-flex; align-items: center; gap: 5px; padding: 0 2px; }
+.ann-dot {
+  width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 40%, transparent);
+  transition: width .25s var(--ease-spring, ease), background .25s;
+}
+.ann-dot[data-on] { width: 18px; background: var(--ann-c); }
+
+.ann-icon-btn {
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0;
+  border: none; border-radius: 999px; background: transparent; cursor: pointer;
+  color: var(--text-muted); font-size: 1.05rem; line-height: 1;
+  transition: background .15s, color .15s, transform .18s var(--ease-bounce, ease);
+}
+.ann-icon-btn:hover { background: color-mix(in srgb, var(--ann-c) 12%, transparent); color: var(--text-primary); }
+.ann-icon-btn:active { transform: scale(.9); }
+.ann-close { font-size: 0.8rem; }
+
+.ann-body:focus-visible, .ann-link:focus-visible, .ann-icon-btn:focus-visible {
+  outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 8px;
+}
+.ann-link:focus-visible, .ann-icon-btn:focus-visible { border-radius: 999px; }
+
+/* ── Petit écran : icône + texte + ✕ en haut, actions dessous ── */
+@media (max-width: 720px) {
+  .ann { padding: 8px 10px 0; }
+  .ann-card {
+    grid-template-columns: auto 1fr; gap: 8px 10px; padding: 10px 40px 10px 14px; align-items: start;
+  }
+  .ann-badge { width: 32px; height: 32px; border-radius: 10px; font-size: 1rem; }
+  .ann-title { font-size: 0.95rem; }
+  .ann-actions { grid-column: 2; justify-content: space-between; flex-wrap: wrap; margin-right: -32px; }
+  .ann-actions:not(:has(.ann-link)) { justify-content: flex-end; }
+  .ann-actions:not(:has(.ann-link, .ann-pager)) { display: contents; }
+  .ann-link { padding: 6px 12px; }
+  .ann-close { position: absolute; top: 8px; right: 6px; }
+}
+
+/* ── Niveaux d'animation ─────────────────────────────────────── */
+html[data-motion="reduced"] .ann-card { animation: fxFade .2s both; }
+html[data-motion="reduced"] .ann-card::after,
+html[data-motion="none"] .ann-card::after { display: none; }
+html[data-motion="reduced"] .ann-badge { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .ann-card, .ann-badge { animation: none; }
+  .ann-card::after { display: none; }
+  .ann { transition: none; }
+}

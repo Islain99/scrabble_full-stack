@@ -14,6 +14,7 @@ import { getBillingMe, openPortal, startDonation } from '../api/billingService';
 import { Card, PageHeader, RetroButton, Spinner } from '../components/ui';
 import { CheckoutCanceled, CheckoutReturn } from '../components/shop/CheckoutFlow';
 import { useMoney } from '../components/shop/money';
+import FreeNotice from '../components/legal/FreeNotice';
 
 const NATIVE = Capacitor.isNativePlatform();
 const SITE_URL = import.meta.env.VITE_PUBLIC_SITE_URL || '';
@@ -106,6 +107,8 @@ export default function DonatePage() {
             <p id="don-message" className="don-message">{message}</p>
           </div>
         </section>
+
+        <FreeNotice />
 
         {error && <p className="st-note" data-tone="error" role="alert">{error}</p>}
 

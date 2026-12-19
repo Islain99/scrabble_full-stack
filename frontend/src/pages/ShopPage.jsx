@@ -16,6 +16,7 @@ import { CountUp } from '../components/ui/Motion';
 import { CheckoutCanceled, CheckoutDialog, CheckoutReturn } from '../components/shop/CheckoutFlow';
 import PurchaseList from '../components/shop/PurchaseList';
 import { TERMS_VERSION } from '../i18n/terms';
+import FreeNotice from '../components/legal/FreeNotice';
 
 const LOCALES = { fr: 'fr-CA', en: 'en-CA' };
 const NATIVE = Capacitor.isNativePlatform();
@@ -269,7 +270,7 @@ export default function ShopPage() {
         )}
 
         <p className="cr-hint shop-legal">
-          {t('shop_legal')} <a className="acc-link" href="#/terms">{t('shop_terms_link')}</a> · <a className="acc-link" href="#/privacy">{t('shop_privacy_link')}</a>
+          <FreeNotice compact /> {t('shop_legal')} <a className="acc-link" href="#/terms">{t('shop_terms_link')}</a> · <a className="acc-link" href="#/privacy">{t('shop_privacy_link')}</a>
         </p>
       </div>
     </div>
