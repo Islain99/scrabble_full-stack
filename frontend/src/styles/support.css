@@ -1,0 +1,100 @@
+/* src/styles/support.css — Support technique (#/support et #/admin/support) */
+
+.sup-page { display: flex; flex-direction: column; gap: 20px; }
+.sup-card-h { color: var(--text-invert); opacity: 0.85; }
+.sup-loading { display: flex; justify-content: center; padding: 24px 0; }
+
+/* ── Formulaire ─────────────────────────────────────────────────── */
+.sup-form { display: flex; flex-direction: column; gap: 14px; }
+.sup-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.sup-field { display: flex; flex-direction: column; gap: 6px; }
+.sup-label {
+  font-family: 'DM Mono', monospace; font-size: 0.62rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--text-muted);
+}
+.sup-input {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px;
+  background: var(--bg-input); color: var(--text-primary);
+  border: 1.5px solid var(--border-muted);
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.9rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.sup-input:focus {
+  outline: none; border-color: var(--gold);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 15%, transparent);
+}
+.sup-textarea { resize: vertical; min-height: 110px; line-height: 1.55; }
+.sup-hint { font-family: 'DM Mono', monospace; font-size: 0.66rem; color: var(--text-muted); line-height: 1.5; }
+.sup-field .sup-hint { align-self: flex-end; }
+.sup-actions { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+
+/* ── Mes demandes ───────────────────────────────────────────────── */
+.sup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sup-item {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 14px; border-radius: 12px; text-decoration: none; color: var(--text-primary);
+  border: 1.5px solid var(--border-muted); background: var(--bg-card-alt);
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+.sup-item:hover { border-color: var(--olive); transform: translateY(-1px); }
+.sup-item[data-unread] { border-color: var(--gold); }
+.sup-item-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; position: relative; padding-left: 0; }
+.sup-item[data-unread] .sup-item-main { padding-left: 14px; }
+.sup-item-main .sup-dot { position: absolute; left: 0; top: 7px; }
+.sup-item-subject { font-family: 'Playfair Display', Georgia, serif; font-weight: 700; overflow-wrap: anywhere; }
+.sup-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--gold); box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold) 25%, transparent);
+  margin-right: 6px; vertical-align: middle;
+}
+
+/* ── Statut ─────────────────────────────────────────────────────── */
+.sup-status {
+  padding: 3px 8px; border-radius: 999px; white-space: nowrap; flex: none;
+  font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase;
+  border: 1.5px solid currentColor;
+}
+.sup-status[data-status="open"]     { color: var(--tobacco); background: color-mix(in srgb, var(--tobacco) 10%, transparent); }
+.sup-status[data-status="answered"] { color: var(--olive);   background: color-mix(in srgb, var(--olive) 12%, transparent); }
+.sup-status[data-status="closed"]   { color: var(--text-muted); }
+
+/* ── Fil de messages ────────────────────────────────────────────── */
+.sup-view { display: flex; flex-direction: column; gap: 16px; }
+.sup-view-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.sup-view-title { margin: 0 0 4px; font-family: 'Playfair Display', Georgia, serif; font-size: 1.15rem; overflow-wrap: anywhere; }
+.sup-thread { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.sup-msg {
+  max-width: 88%; align-self: flex-start; padding: 12px 14px; border-radius: 4px 14px 14px 14px;
+  background: var(--bg-card-alt); border: 1.5px solid var(--border-muted);
+  animation: sup-in 0.25s ease both;
+}
+.sup-msg[data-staff] {
+  align-self: flex-end; border-radius: 14px 4px 14px 14px;
+  border-color: var(--olive); background: color-mix(in srgb, var(--olive) 9%, var(--bg-card));
+}
+.sup-msg-meta {
+  display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; margin-bottom: 6px;
+  font-family: 'DM Mono', monospace; font-size: 0.64rem; color: var(--text-muted);
+}
+.sup-msg-meta strong { color: var(--text-primary); letter-spacing: 0.04em; }
+.sup-msg-body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6;
+  font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.88rem; color: var(--text-primary); }
+
+@keyframes sup-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+html[data-motion="none"] .sup-msg, html[data-motion="reduced"] .sup-msg { animation: none; }
+html[data-motion="none"] .sup-item { transition: none; }
+
+/* ── Dashboard ──────────────────────────────────────────────────── */
+.adm-table tr[data-unread] td { font-weight: 700; }
+.sup-row-subject { overflow-wrap: anywhere; }
+.sup-ua { font-family: 'DM Mono', monospace; font-size: 0.66rem; overflow-wrap: anywhere; }
+.adm-nav-count {
+  margin-left: auto; min-width: 18px; padding: 1px 6px; border-radius: 999px; text-align: center;
+  background: var(--gold); color: #1d1418; font-family: 'DM Mono', monospace; font-size: 0.6rem; font-weight: 700;
+}
+
+@media (max-width: 640px) {
+  .sup-row { grid-template-columns: 1fr; }
+  .sup-msg { max-width: 100%; }
+  .sup-item { align-items: flex-start; }
+}

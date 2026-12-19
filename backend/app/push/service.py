@@ -196,6 +196,7 @@ _NOTIFY_KINDS = {
     "inv-": ("invites", "game_invite", "#/multiplayer"),
     "fr-":  ("friends", "friend_request", "#/friends"),
     "fra-": ("friends", "friend_accepted", "#/friends"),
+    "sup-": ("system", "support_reply", "#/support"),     # réponse du support technique
 }
 
 

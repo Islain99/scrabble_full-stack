@@ -47,6 +47,7 @@ export default function Navbar() {
     { label: t('nav_shop'),      hash: '#/shop', authOnly: true },
     { label: t('nav_purchases'), hash: '#/purchases', authOnly: true },
     { label: t('nav_settings'),  hash: '#/settings'  },
+    { label: t('nav_support'),   hash: '#/support'   },
     // Dashboard administrateur : visible des seuls administrateurs
     ...(user?.is_admin ? [{ label: t('nav_admin'), hash: '#/admin', authOnly: true }] : []),
   ];
@@ -173,6 +174,7 @@ function AccountMenu({
     { hash: '#/shop', label: t('nav_shop') },
     { hash: '#/purchases', label: t('nav_purchases') },
     { hash: '#/settings', label: t('nav_settings') },
+    { hash: '#/support', label: t('nav_support') },
     ...(user?.is_admin ? [{ hash: '#/admin', label: t('nav_admin') }] : []),
   ];
   const initial = user?.display_name?.[0]?.toUpperCase() ?? '?';

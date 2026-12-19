@@ -157,6 +157,17 @@ export default function LoginPage() {
             {t('login_forgot_password')}
           </a>
         </div>
+        {/* Support technique : ouvert sans compte (problème de connexion…) */}
+        <p style={{ textAlign: 'center', marginTop: '0.75rem', marginBottom: 0 }}>
+          <a href="#/support" style={{
+            fontFamily:    "'DM Mono', monospace",
+            fontSize:      '0.62rem',
+            color:         'var(--text-muted)',
+            letterSpacing: '0.06em',
+          }}>
+            {t('login_need_help')}
+          </a>
+        </p>
 
       </Card>
     </div>
