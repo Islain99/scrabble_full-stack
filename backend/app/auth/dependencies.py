@@ -15,6 +15,10 @@ from app.core.firebase import verify_firebase_token
 from app.db.database import get_db
 from app.db.models import User
 from app.core.monitoring import identify
+from app.audit import service as audit
+
+# Journal d'audit : un compte désactivé qui insiste → une ligne toutes les 15 minutes
+_blocked_audit = audit.Throttle(900)
 
 bearer_scheme = HTTPBearer(auto_error=True)
 bearer_optional = HTTPBearer(auto_error=False)
@@ -76,6 +80,8 @@ async def get_current_user(
         )
 
     if not user.is_active:
+        if _blocked_audit.allow(str(user.id)):
+            audit.record(db, "security.disabled_account", actor=user, keep_on_error=True)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Compte désactivé.",

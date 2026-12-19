@@ -119,6 +119,10 @@ async def update_privacy(body: PrivacyPatch, current_user: User = Depends(get_cu
         setattr(current_user, FIELDS[key], value)
     await db.flush()
     after = settings_of(current_user)
+    changed = sorted(k for k, v in after.model_dump().items() if before.model_dump().get(k) != v)
+    if changed:
+        from app.audit import service as audit
+        audit.record(db, "account.privacy", actor=current_user, details={"changed": changed})
 
     # Présence : la copie Firebase de ma liste d'amis décide qui peut la lire
     if before.presence != after.presence:

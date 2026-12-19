@@ -727,7 +727,14 @@ async def create_room(
     settings = body.settings if body else None
     if settings is not None and not engine.supports_language(settings.language):
         raise HTTPException(status_code=503, detail="Le dictionnaire de cette langue est indisponible pour le moment.")
-    return await _create_waiting_room(db, current_user, settings)
+    created = await _create_waiting_room(db, current_user, settings)
+    from app.audit import service as audit
+    audit.record(db, "game.room_create", actor=current_user, details={
+        "room": created.room_id,
+        "language": created.settings.language if created.settings else None,
+        "visibility": created.settings.visibility if created.settings else None,
+    })
+    return created
 
 
 @router.get(
@@ -1016,6 +1023,9 @@ async def resign(
     await asyncio.to_thread(_sync_rtdb, room_id, players, gs_dict)
     push_service.game_update(room_id, players, gs_dict)   # lot 7
     logger.info("Salle %s : abandon de user %d", room_id, current_user.id)
+    from app.audit import service as audit
+    audit.record(db, "game.resign", actor=current_user, target_type="user", target_id=winner,
+                 details={"room": room_id})
     return _masked_response(room, current_user.id)
 
 
@@ -1055,6 +1065,10 @@ async def claim_win(
     await asyncio.to_thread(_sync_rtdb, room_id, players, gs_dict)
     push_service.game_update(room_id, players, gs_dict)   # lot 7
     logger.info("Salle %s : victoire réclamée par user %d (adversaire inactif)", room_id, current_user.id)
+    from app.audit import service as audit
+    loser = room.guest_user_id if current_user.id == room.host_user_id else room.host_user_id
+    audit.record(db, "game.claim_win", actor=current_user, target_type="user", target_id=loser,
+                 details={"room": room_id})
     return _masked_response(room, current_user.id)
 
 

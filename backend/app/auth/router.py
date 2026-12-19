@@ -4,6 +4,7 @@ import time
 import logging
 from collections import defaultdict
 from datetime import datetime, timezone
+from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from app.core.firebase import verify_firebase_token
 from app.db.database import get_db
 from app.db.models import User
 from app.auth.dependencies import get_current_user
+from app.audit import service as audit
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Authentification"])
@@ -45,6 +47,9 @@ class _SlidingWindowLimiter:
 
 # 10 appels / minute par IP sur /register et /login
 _auth_limiter = _SlidingWindowLimiter(max_calls=10, window_seconds=60)
+# Journal d'audit : une ligne par IP bloquée toutes les 10 minutes, une connexion par heure
+_rate_limit_audit = audit.Throttle(600)
+LOGIN_AUDIT_EVERY = 3600
 
 
 def _get_client_ip(request: Request) -> str:
@@ -63,6 +68,8 @@ def _check_rate_limit(request: Request) -> None:
     ip = _get_client_ip(request)
     if not _auth_limiter.is_allowed(ip):
         logger.warning("Rate limit atteint ip=%s", ip)
+        if _rate_limit_audit.allow(ip):
+            audit.write_soon("security.rate_limited", details={"route": request.url.path})
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail="Trop de tentatives. Réessayez dans une minute.",
@@ -174,12 +181,22 @@ def _privacy_of(user) -> dict:
     return settings_of(user).model_dump()
 
 
-def _promote_if_listed(user: User) -> None:
+def _promote_if_listed(user: User) -> bool:
     """Dashboard admin : l'e-mail figure dans ADMIN_EMAILS → administrateur."""
     from app.core.config import get_settings
     if not user.is_admin and (user.email or "").lower() in get_settings().admin_emails:
         user.is_admin = True
         logger.info("Utilisateur %s promu administrateur (ADMIN_EMAILS).", user.firebase_uid)
+        return True
+    return False
+
+
+def _audit_login(db: AsyncSession, user: User, previous_login: Optional[datetime], promoted: bool) -> None:
+    """Connexion consignée au plus une fois par heure (l'appli rappelle /login à chaque ouverture)."""
+    if previous_login is None or (datetime.now(timezone.utc) - _aware(previous_login)).total_seconds() >= LOGIN_AUDIT_EVERY:
+        audit.record(db, "account.login", actor=user, details={"provider": user.auth_provider})
+    if promoted:
+        audit.record(db, "security.admin_from_config", actor=user, target_type="user", target_id=user.id)
 
 
 async def _apply_privacy_defaults(db: AsyncSession, user: User) -> None:
@@ -272,6 +289,10 @@ async def _find_or_create(db: AsyncSession, decoded: dict, display_name: str) ->
 
     await db.refresh(user)
     await _credits_on_login(db, user, new=True)
+    audit.record(db, "account.register", actor=user, target_type="user", target_id=user.id,
+                 details={"provider": user.auth_provider})
+    if user.is_admin:
+        audit.record(db, "security.admin_from_config", actor=user, target_type="user", target_id=user.id)
     logger.info("Nouvel utilisateur : uid=%s provider=%s", firebase_uid, user.auth_provider)
     return user, True
 
@@ -300,9 +321,11 @@ async def register(
         fresh = (datetime.now(timezone.utc) - _aware(user.created_at)).total_seconds() < 600
         if fresh and user.games_played == 0 and user.display_name == _default_name(decoded):
             user.display_name = payload.display_name
+        previous = user.last_login_at
         user.last_login_at = datetime.now(timezone.utc)
-        _promote_if_listed(user)
+        promoted = _promote_if_listed(user)
         await _credits_on_login(db, user, new=False)
+        _audit_login(db, user, previous, promoted)
     return LoginResponse(user=UserOut.from_user(user), is_new_user=created)
 
 
@@ -315,9 +338,11 @@ async def login(
     decoded = await _verify(credentials)
     user, created = await _find_or_create(db, decoded, _default_name(decoded))
     if not created:
+        previous = user.last_login_at
         user.last_login_at = datetime.now(timezone.utc)
-        _promote_if_listed(user)
+        promoted = _promote_if_listed(user)
         await _credits_on_login(db, user, new=False)
+        _audit_login(db, user, previous, promoted)
     return LoginResponse(user=UserOut.from_user(user), is_new_user=created)
 
 

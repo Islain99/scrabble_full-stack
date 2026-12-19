@@ -3,7 +3,7 @@
 //
 //   #/admin                 vue d'ensemble
 //   #/admin/users           joueurs            #/admin/users/{id}   fiche d'un joueur
-//   #/admin/journal         journal des actions
+//   #/admin/journal         journal des administrateurs   #/admin/journal/audit  audit (joueurs, système)
 //
 //   #/admin/settings        paramètres des joueurs (lot A2)
 //   #/admin/privacy         politique de confidentialité (lot A2)

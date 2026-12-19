@@ -311,6 +311,9 @@ async def create_ticket(body: TicketIn, request: Request, background: Background
     db.add(SupportMessage(ticket_id=ticket.id, author_id=user.id if user else None,
                           from_staff=False, body=body.message, created_at=now))
     await db.flush()
+    from app.audit import service as audit
+    audit.record(db, "support.ticket", actor=user, target_type="ticket", target_id=ticket.id,
+                 details={"category": ticket.category, "guest": user is None or None})
     # Courriels après la réponse : la requête du joueur n'attend pas le serveur de courriel
     snapshot = SupportTicket(id=ticket.id, name=ticket.name, email=ticket.email, category=ticket.category,
                              subject=ticket.subject, lang=ticket.lang, user_agent=ticket.user_agent)

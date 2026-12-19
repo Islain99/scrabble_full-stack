@@ -9,6 +9,7 @@ import { getUser, muteUser, updateUser } from '../../api/adminService';
 import { RetroButton, Spinner } from '../ui';
 import UserBadges from './UserBadges';
 import ActionLine from './ActionLine';
+import { AuditList } from './AdminAudit';
 import UserEconomyPanels from './UserEconomyPanels';
 import AdminBillingSync from './AdminBillingSync';
 import TierBadge from '../TierBadge';
@@ -268,6 +269,11 @@ export default function AdminUserDetail({ userId }) {
         {user.actions.length === 0 ? <p className="adm-empty">{t('adm_no_actions')}</p> : (
           <ul className="adm-log">{user.actions.map(a => <ActionLine key={a.id} action={a} showTarget={false} />)}</ul>
         )}
+      </section>
+
+      <section className="adm-panel">
+        <h3 className="adm-h3">{t('aud_user_section')}</h3>
+        <AuditList userId={user.id} limit={20} emptyKey="aud_user_empty" />
       </section>
     </div>
   );

@@ -280,9 +280,18 @@ async def update_profile(
         changes.pop(field, None)
     if changes.get("age") is not None and changes["age"] < rules.min_age:
         raise HTTPException(status_code=422, detail=f"L'âge minimal est de {rules.min_age} ans.")
+    changed = sorted(f for f, v in changes.items() if getattr(current_user, f, None) != v)
+    old_name = current_user.display_name
     for field, value in changes.items():
         setattr(current_user, field, value)
     current_user.profile_complete = is_profile_complete(current_user, rules)
+    if changed:
+        from app.audit import service as audit
+        rename = "display_name" in changed
+        audit.record(db, "account.profile", actor=current_user, details={
+            "fields": changed,
+            "from": old_name if rename else None, "to": current_user.display_name if rename else None,
+        })
 
     await db.flush()
     await db.refresh(current_user)

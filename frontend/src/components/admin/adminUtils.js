@@ -37,5 +37,8 @@ export const formatRelative = (iso, language) => {
 
 export const isMuted = (user) => !!user?.chat_muted_until && new Date(user.chat_muted_until) > new Date();
 
+/** Catégories du journal d'audit (même ordre que le serveur). */
+export const AUDIT_CATEGORIES = ['account', 'security', 'billing', 'game', 'support', 'chat'];
+
 /** Navigation interne au dashboard (#/admin/…). */
 export const goAdmin = (path = '') => { window.location.hash = `#/admin${path ? `/${path}` : ''}`; };

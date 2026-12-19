@@ -80,6 +80,8 @@ async def purge_user(db: AsyncSession, user: User) -> dict:
     l'appelant doit faire après la validation : {"rtdb": {...}, "games": [...]}.
     """
     me, uid = user.id, user.firebase_uid
+    from app.audit.service import forget_user
+    await forget_user(db, me)                 # journal d'audit : IP et navigateur effacés
     rtdb: dict[str, Any] = {
         f"presence/{uid}": None,
         f"friends/{uid}": None,
@@ -250,6 +252,18 @@ async def _economy_export(db: AsyncSession, user: User) -> dict:
     }
 
 
+async def audit_export(db: AsyncSession, user_id: int) -> list[dict]:
+    """Journal d'audit du joueur (Loi 25 : droit d'accès), au mieux."""
+    from app.audit.models import AuditEvent
+    try:
+        async with db.begin_nested():
+            rows = (await db.execute(select(AuditEvent).where(AuditEvent.actor_id == user_id)
+                                     .order_by(AuditEvent.id.desc()).limit(500))).scalars().all()
+    except Exception:
+        return []
+    return [{"action": r.action, "details": r.details, "ip": r.ip, "at": _iso(r.created_at)} for r in rows]
+
+
 async def export_user(db: AsyncSession, user: User) -> dict:
     """Toutes les données personnelles du joueur, lisibles (JSON)."""
     me = user.id
@@ -338,6 +352,7 @@ async def export_user(db: AsyncSession, user: User) -> dict:
             "message_id": r.message_id, "reason": r.reason, "at": _iso(r.created_at),
             "resolved": r.resolved_at is not None,
         } for r in reports],
+        "activity_log": await audit_export(db, me),
         "devices": [{
             "platform": d.platform, "language": d.locale,
             "registered_at": _iso(d.created_at), "last_seen_at": _iso(d.last_seen_at),

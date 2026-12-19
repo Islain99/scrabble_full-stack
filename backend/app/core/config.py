@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     # Dashboard admin : e-mails promus administrateurs à la connexion (séparés par des virgules).
     # Sert à nommer le premier administrateur ; retirer un e-mail ne rétrograde personne.
     ADMIN_EMAILS: str = ""
+    # Journal d'audit (actions des joueurs et du système) : lignes effacées après ce délai.
+    AUDIT_RETENTION_DAYS: int = 180
     # Suivi des erreurs (Sentry). Vide = désactivé.
     SENTRY_DSN: str = ""
     SENTRY_ENVIRONMENT: str = ""          # vide = APP_ENV

@@ -43,6 +43,8 @@ from app.economy.router import router as economy_router
 from app.announcements.router import router as announcements_router
 from app.billing.router import router as billing_router
 from app.support.router import router as support_router, admin_router as support_admin_router
+from app.audit.router import router as audit_router
+from app.audit.service import AuditContextMiddleware
 
 # NB : les migrations Alembic sont lancées par la commande de démarrage
 # (railway.json : `alembic upgrade head && uvicorn ...`), jamais à l'import.
@@ -107,6 +109,7 @@ async def lifespan(application: FastAPI):
                     from app.announcements import models as _ann_models  # noqa — publications (lot A4)
                     from app.billing import models as _billing_models  # noqa — paiements Stripe
                     from app.support import models as _support_models  # noqa — support technique
+                    from app.audit import models as _audit_models  # noqa — journal d'audit
                     await conn.run_sync(Base.metadata.create_all)
                 logger.info("Tables DB créées / vérifiées (mode dev).")
             else:
@@ -142,12 +145,15 @@ async def lifespan(application: FastAPI):
     # … et de la messagerie (salon universel, chats de partie) — app/chat/cleanup.py
     from app.chat.cleanup import run_chat_cleanup_loop
     chat_cleanup_task = asyncio.create_task(run_chat_cleanup_loop())
+    # … et du journal d'audit (lignes de plus de AUDIT_RETENTION_DAYS jours) — app/audit/service.py
+    from app.audit.service import run_cleanup_loop as run_audit_cleanup
+    audit_cleanup_task = asyncio.create_task(run_audit_cleanup())
 
     logger.info("Application prête.")
     yield
 
     # ── Arrêt ──────────────────────────────────────────────────────
-    for task in (cleanup_task, mp_cleanup_task, mp_timer_task, chat_cleanup_task):
+    for task in (cleanup_task, mp_cleanup_task, mp_timer_task, chat_cleanup_task, audit_cleanup_task):
         task.cancel()
         try:
             await task
@@ -174,6 +180,9 @@ app = FastAPI(
 )
 
 # ── Middlewares ────────────────────────────────────────────────────
+
+# Journal d'audit : IP et navigateur de la requête (app/audit/service.py)
+app.add_middleware(AuditContextMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
@@ -217,6 +226,7 @@ app.include_router(announcements_router, prefix="/api/v2")
 app.include_router(billing_router, prefix="/api/v2")
 app.include_router(support_router,       prefix="/api/v2")
 app.include_router(support_admin_router, prefix="/api/v2")
+app.include_router(audit_router,         prefix="/api/v2")
 # ── Routes système ────────────────────────────────────────────────
 
 @app.get("/health", tags=["Système"])

@@ -19,6 +19,7 @@ from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.account import service
+from app.audit import service as audit
 from app.auth.dependencies import get_current_user
 from app.db import database
 from app.db.database import get_db
@@ -43,6 +44,7 @@ async def export_my_data(current_user: User = Depends(get_current_user), db: Asy
         raise HTTPException(status_code=429, detail="Patientez quelques secondes avant un nouvel export.")
     _last_export[current_user.id] = now
     data = await service.export_user(db, current_user)
+    audit.record(db, "account.export", actor=current_user)
     stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     return Response(
         content=json.dumps(data, ensure_ascii=False, indent=2, default=str),
@@ -62,6 +64,9 @@ async def delete_my_account(body: DeleteAccountIn, current_user: User = Depends(
     subscription_id = current_user.stripe_subscription_id if current_user.stripe_status in ("active", "trialing", "past_due") else None
     plan = await service.purge_user(db, current_user)
     await db.commit()                     # base validée avant Firebase (irréversible)
+    # Compte effacé : la ligne ne garde que son ancien numéro (ni pseudo, ni IP)
+    audit.record(db, "account.delete", target_type="user", target_id=user_id,
+                 details={"subscription_cancelled": bool(subscription_id) or None}, with_ip=False)
     from app.billing.service import cancel_subscription
     await cancel_subscription(subscription_id)
     logger.info("Compte %d supprimé à la demande de l'utilisateur", user_id)
