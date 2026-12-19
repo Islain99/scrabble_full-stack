@@ -39,7 +39,7 @@ export default function PurchaseList({ purchases, compact = false }) {
     <ul className={`purch-list${compact ? ' purch-list--compact' : ''}`}>
       {purchases.map(p => (
         <li key={p.id} className="purch-row" data-status={p.status}>
-          <span className="purch-icon" aria-hidden="true">{p.kind === 'subscription' ? '★' : '🪙'}</span>
+          <span className="purch-icon" aria-hidden="true">{p.kind === 'subscription' ? '★' : p.kind === 'donation' ? '♥' : '🪙'}</span>
           <span className="purch-main">
             <span className="purch-desc">{p.description || t(`purch_kind_${p.kind}`)}</span>
             <span className="purch-meta">

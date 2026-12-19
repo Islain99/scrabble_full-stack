@@ -29,6 +29,7 @@ import { shop } from './shop.js';   // boutique, paiements Stripe, CGU
 import { design } from './design.js';
 import { support } from './support.js';   // support technique (joueur + dashboard)
 import { audit } from './audit.js';   // journal d'audit du dashboard
+import { monetization } from './monetization.js';   // page Don, monétisation (dashboard)
 import { payments } from './payments.js';   // parcours de paiement, mes achats   // menu du compte, panneau de jeu
 
 export const translations = {
@@ -777,6 +778,7 @@ export const translations = {
     ...payments.fr,
     ...support.fr,
     ...audit.fr,
+    ...monetization.fr,
   },
 
   // ════════════════════════════════════════════════════════════════
@@ -1522,6 +1524,7 @@ export const translations = {
     ...payments.en,
     ...support.en,
     ...audit.en,
+    ...monetization.en,
   },
 };
 

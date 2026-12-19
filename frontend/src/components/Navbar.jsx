@@ -8,6 +8,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { stopPresence } from '../utils/presence';
 import { NotificationBell } from './Notifications';
 import { useEconomy } from '../context/EconomyContext';
+import { useShopOpen } from '../context/AppConfigContext';
 import { useNotifications } from '../context/NotificationsContext';
 import PalettePicker from './settings/PalettePicker';
 import TierBadge from './TierBadge';
@@ -22,6 +23,7 @@ export default function Navbar() {
   const { t, language, setLanguage, availableLanguages } = useLanguage();
   const { unreadMessages } = useNotifications();   // lot 6 : non-lus de la messagerie
   const { credits } = useEconomy();                 // lot A3 : solde de crédits
+  const shopOpen = useShopOpen();                   // boutique, ou page Don (monétisation désactivée)
   const isMobile = useIsMobile();
   const rawHash = (window.location.hash || '#/').split('?')[0];
   // Toutes les pages du dashboard (#/admin/…) allument le lien « Admin »
@@ -44,7 +46,7 @@ export default function Navbar() {
   // Compte (menu de l'avatar sur ordinateur, volet sur téléphone)
   const ACCOUNT_LINKS = [
     { label: t('nav_profile'),   hash: '#/profile', authOnly: true },
-    { label: t('nav_shop'),      hash: '#/shop', authOnly: true },
+    shopOpen ? { label: t('nav_shop'), hash: '#/shop', authOnly: true } : { label: t('nav_donate'), hash: '#/donate', authOnly: true },
     { label: t('nav_purchases'), hash: '#/purchases', authOnly: true },
     { label: t('nav_settings'),  hash: '#/settings'  },
     { label: t('nav_support'),   hash: '#/support'   },
@@ -148,6 +150,7 @@ function AccountMenu({
   themeIcons, themeLabels, preference, setTheme, onLogout, t,
 }) {
   const [open, setOpen] = useState(false);
+  const shopOpen = useShopOpen();
   const buttonRef = React.useRef(null);
   const menuRef = React.useRef(null);
 
@@ -171,7 +174,7 @@ function AccountMenu({
 
   const links = [
     { hash: '#/profile', label: t('nav_profile') },
-    { hash: '#/shop', label: t('nav_shop') },
+    shopOpen ? { hash: '#/shop', label: t('nav_shop') } : { hash: '#/donate', label: t('nav_donate') },
     { hash: '#/purchases', label: t('nav_purchases') },
     { hash: '#/settings', label: t('nav_settings') },
     { hash: '#/support', label: t('nav_support') },

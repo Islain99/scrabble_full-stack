@@ -38,7 +38,7 @@ export default defineConfig([
         allowExportNames: [
           'useAuth', 'useLanguage', 'useSettings', 'useTheme',
           'useTutorialContext', 'useTutorialRef', 'useNotifications',
-          'useAppConfig', 'useAppConfigOptional', 'useEconomy', 'useEconomyOptional',
+          'useAppConfig', 'useAppConfigOptional', 'useShopOpen', 'useEconomy', 'useEconomyOptional',
         ],
       }],
     },

@@ -461,3 +461,115 @@ async def test_admin_health_reports_problems(client, fake_stripe, as_admin):
         {"url": "https://test/api/v2/billing/webhook/", "status": "enabled", "enabled_events": ["invoice.paid"]}]}))
     detail = next(c for c in (await client.get(f"{API}/admin/health")).json()["checks"] if c["key"] == "endpoint")
     assert detail["level"] == "error" and "checkout.session.completed" in detail["detail"]
+
+
+# ── Monétisation : boutique fermée, dons, remise au niveau gratuit ─
+
+async def _close_shop(client, **extra):
+    r = await client.put(f"{API}/admin/monetization", json={"enabled": False, **extra})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_monetization_open_by_default(client, fake_stripe, as_admin):
+    body = (await client.get(f"{API}/admin/monetization")).json()
+    assert body["rules"]["enabled"] is True and body["custom"] is False and body["mode"] == "test"
+    config = (await client.get("/api/v2/config")).json()
+    assert config["monetization"]["enabled"] is True and config["monetization"]["donation"]["card"] is True
+
+
+async def test_closed_shop_hides_offers_and_refuses_checkout(client, fake_stripe, as_admin, sessions):
+    body = await _close_shop(client, donation_amounts=[500, 200], donation_url="https://ko-fi.com/verbatile")
+    assert body["rules"]["donation_amounts"] == [200, 500]
+    offers = (await client.get(f"{API}/offers")).json()
+    assert offers["enabled"] is False and offers["monetization"] is False
+    assert offers["tiers"] == [] and offers["packs"] == []
+    r = await client.post(f"{API}/checkout", json={"kind": "credits", "pack_id": 1, "terms_version": service.TERMS_VERSION})
+    assert r.status_code == 403
+    assert fake_stripe.v1.checkout.sessions.create_async.calls == []
+    config = (await client.get("/api/v2/config")).json()["monetization"]
+    assert config["enabled"] is False and config["donation"]["url"] == "https://ko-fi.com/verbatile"
+    async with sessions() as s:
+        from app.admin.models import AdminAction
+        actions = [a.action for a in (await s.execute(select(AdminAction))).scalars()]
+    assert actions == ["config.monetization_off"]
+
+
+async def test_monetization_rejects_bad_settings(client, fake_stripe, as_admin):
+    assert (await client.put(f"{API}/admin/monetization", json={"donation_amounts": [50]})).status_code == 422
+    assert (await client.put(f"{API}/admin/monetization", json={"donation_amounts": []})).status_code == 422
+    assert (await client.put(f"{API}/admin/monetization", json={"donation_url": "http://x.test"})).status_code == 422
+
+
+async def test_donation_only_when_shop_closed(client, fake_stripe, as_admin, sessions):
+    assert (await client.post(f"{API}/donate", json={"amount": 500})).status_code == 409
+    await _close_shop(client)
+    assert (await client.post(f"{API}/donate", json={"amount": 50})).status_code == 422
+    r = await client.post(f"{API}/donate", json={"amount": 750, "language": "en"})
+    assert r.status_code == 200 and r.json()["url"].startswith("https://checkout.stripe.test")
+    params = fake_stripe.v1.checkout.sessions.create_async.calls[0][1]["params"]
+    assert params["mode"] == "payment" and params["submit_type"] == "donate"
+    assert params["line_items"][0]["price_data"]["unit_amount"] == 750
+    assert params["line_items"][0]["price_data"]["product_data"]["name"] == "Support Verbatile"
+    assert params["metadata"]["kind"] == "donation"
+    assert "#/donate?checkout=success" in params["success_url"]
+
+
+async def test_paid_donation_recorded_without_credits(client, fake_stripe, as_admin, sessions):
+    session = {"id": "cs_don", "object": "checkout.session", "mode": "payment", "payment_status": "paid",
+               "customer": "cus_1", "metadata": {"user_id": "1", "kind": "donation"},
+               "amount_total": 1000, "currency": "cad", "payment_intent": "pi_don"}
+    assert (await _send(client, "evt_don", "checkout.session.completed", session)).status_code == 200
+    assert (await _send(client, "evt_don2", "checkout.session.completed", session)).status_code == 200
+    user = await _user(sessions)
+    assert user.credits == 10
+    async with sessions() as s:
+        rows = list((await s.execute(select(Purchase))).scalars())
+    assert [(p.kind, p.amount, p.credits) for p in rows] == [("donation", 1000, 0)]
+    stats = (await client.get(f"{API}/admin/monetization")).json()["stats"]
+    assert stats["donations"] == [{"currency": "CAD", "count": 1, "amount": 1000}]
+
+
+async def test_confirm_donation_kind(client, fake_stripe, logged_in, sessions):
+    async with sessions() as s, s.begin():
+        (await s.get(User, 1)).stripe_customer_id = "cus_1"
+    session = {"id": "cs_test_don", "object": "checkout.session", "mode": "payment", "status": "complete",
+               "payment_status": "paid", "customer": "cus_1", "metadata": {"user_id": "1", "kind": "donation"},
+               "amount_total": 500, "currency": "cad", "payment_intent": "pi_d"}
+    fake_stripe.v1.checkout.sessions.retrieve_async = _Recorder(lambda *a, **k: session)
+    body = (await client.get(f"{API}/checkout/cs_test_don")).json()
+    assert body["state"] == "done" and body["kind"] == "donation" and body["purchase"]["credits"] == 0
+
+
+async def test_reset_tiers_in_test_mode(client, fake_stripe, as_admin, sessions):
+    async with sessions() as s, s.begin():
+        u = await s.get(User, 1)
+        u.tier_id, u.tier_source, u.stripe_customer_id = 2, "stripe", "cus_1"
+        u.stripe_subscription_id, u.stripe_status = "sub_1", "active"
+        s.add(User(id=2, firebase_uid="u2", email="b@test.dev", display_name="B", tier_id=2, tier_source="admin"))
+        s.add(User(id=3, firebase_uid="u3", email="c@test.dev", display_name="C"))
+    assert (await client.post(f"{API}/admin/monetization/reset-tiers", json={"confirm": "oui"})).status_code == 422
+    r = await client.post(f"{API}/admin/monetization/reset-tiers", json={"confirm": "gratuit"})
+    assert r.status_code == 200, r.text
+    assert r.json()["result"] == {"accounts": 2, "tiers_removed": 2, "stripe_canceled": 1, "stripe_failed": 0,
+                                  "customers_forgotten": 1}
+    assert fake_stripe.v1.subscriptions.cancel_async.calls[0][0] == ("sub_1",)
+    async with sessions() as s:
+        for uid in (1, 2):
+            u = await s.get(User, uid)
+            assert u.tier_id is None and u.tier_source is None and u.stripe_subscription_id is None
+        assert (await s.get(User, 1)).stripe_customer_id is None
+    assert r.json()["state"]["stats"]["with_tier"] == 0
+
+
+async def test_reset_tiers_refused_with_live_key(client, fake_stripe, as_admin, monkeypatch):
+    live = get_settings().model_copy(update={"STRIPE_SECRET_KEY": "sk_live_x"})
+    monkeypatch.setattr(service, "get_settings", lambda: live)
+    r = await client.post(f"{API}/admin/monetization/reset-tiers", json={"confirm": "GRATUIT"})
+    assert r.status_code == 409
+    assert fake_stripe.v1.subscriptions.cancel_async.calls == []
+
+
+async def test_monetization_admin_only(client, fake_stripe, logged_in):
+    assert (await client.get(f"{API}/admin/monetization")).status_code == 403
+    assert (await client.put(f"{API}/admin/monetization", json={"enabled": False})).status_code == 403

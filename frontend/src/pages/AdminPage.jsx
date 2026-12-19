@@ -10,6 +10,7 @@
 //
 //   #/admin/subscriptions   niveaux d'abonnement (lot A3)
 //   #/admin/credits         règles des crédits et grand livre (lot A3)
+//   #/admin/monetization    boutique ouverte ou page Don ; remise au gratuit (mode test)
 //   #/admin/messaging       signalements, sourdines, règles de la messagerie (lot A4)
 //   #/admin/profile         champs du profil exigés et montrés (lot A4)
 //   #/admin/publications    annonces : bandeau et notifications (lot A4)
@@ -27,6 +28,7 @@ import AdminSettings from '../components/admin/AdminSettings';
 import AdminPrivacy from '../components/admin/AdminPrivacy';
 import AdminSubscriptions from '../components/admin/AdminSubscriptions';
 import AdminPayments from '../components/admin/AdminPayments';
+import AdminMonetization from '../components/admin/AdminMonetization';
 import AdminCredits from '../components/admin/AdminCredits';
 import AdminMessaging from '../components/admin/AdminMessaging';
 import AdminProfileFields from '../components/admin/AdminProfileFields';
@@ -44,6 +46,7 @@ const SECTIONS = [
   { id: 'privacy',       icon: '§', ready: true },
   { id: 'subscriptions', icon: '★', ready: true },
   { id: 'credits',       icon: '◎', ready: true },
+  { id: 'monetization',  icon: '¤', ready: true },
   { id: 'payments',      icon: '$', ready: true },
   { id: 'messaging',     icon: '✉', ready: true },
   { id: 'profile',       icon: '▤', ready: true },
@@ -105,6 +108,7 @@ export default function AdminPage() {
   else if (section === 'privacy') body = <AdminPrivacy />;
   else if (section === 'subscriptions') body = <AdminSubscriptions />;
   else if (section === 'credits') body = <AdminCredits />;
+  else if (section === 'monetization') body = <AdminMonetization />;
   else if (section === 'payments') body = <AdminPayments />;
   else if (section === 'messaging') body = <AdminMessaging />;
   else if (section === 'profile') body = <AdminProfileFields />;

@@ -12,6 +12,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useEconomy } from '../context/EconomyContext';
+import { useShopOpen } from '../context/AppConfigContext';
 import { Modal } from './ui/Modal';
 import RetroButton from './ui/RetroButton';
 
@@ -71,6 +72,7 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
   const inputRef = useRef(null);
   const { isAuthenticated } = useAuth();
   const economy = useEconomy();
+  const shopOpen = useShopOpen();
   const rules = economy.rules;
   const price = rules && rules.enabled !== false ? (rules.word_check_price ?? 0) : 0;
   const credits = economy.credits;
@@ -132,7 +134,8 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
       {!isAuthenticated ? (
         <p className="wc-note">{t('wc_login')}</p>
       ) : cannotPay ? (
-        <p className="wc-error">{t('wc_need_credits')} <a className="acc-link" href="#/shop">{t('shop_link')}</a></p>
+        <p className="wc-error">{t('wc_need_credits')}{' '}
+          {shopOpen ? <a className="acc-link" href="#/shop">{t('shop_link')}</a> : t('don_credits_hint')}</p>
       ) : (
         <form className="wc-form" onSubmit={submit}>
           <input

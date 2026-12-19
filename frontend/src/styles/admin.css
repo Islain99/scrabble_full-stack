@@ -425,3 +425,7 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 .aud-cat[data-cat="security"] { border-color: var(--brick); color: var(--brick); }
 .aud-cat[data-cat="billing"]  { border-color: var(--olive); color: var(--olive); }
 .aud-ip { font-family: 'DM Mono', monospace; font-size: 0.68rem; }
+
+/* Dashboard › Monétisation : champs du don et remise au gratuit un peu aérés */
+.adm-mon-form { display: flex; flex-direction: column; gap: 8px; }
+.adm-mon-form .adm-hint { margin-top: 0; margin-bottom: 6px; }

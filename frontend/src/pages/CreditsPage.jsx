@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { useEconomy } from '../context/EconomyContext';
+import { useShopOpen } from '../context/AppConfigContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getMyTransactions } from '../api/economyService';
 import { Card, PageHeader, RetroButton, Spinner } from '../components/ui';
@@ -26,6 +27,7 @@ function EarnRow({ label, amount, t }) {
 
 export default function CreditsPage() {
   const { wallet, rules, tierOf, premiumPalettes, refreshWallet } = useEconomy();
+  const shopOpen = useShopOpen();
   const { t, language } = useLanguage();
   const [history, setHistory] = useState(null);
   const [more, setMore] = useState(false);
@@ -67,7 +69,9 @@ export default function CreditsPage() {
         <PageHeader title={t('eco_title')} subtitle={t('eco_subtitle')} />
 
         {!rules.enabled && <p className="st-note" data-tone="warn">{t('eco_disabled')}</p>}
-        <p className="cr-shop-link"><a className="acc-link" href="#/shop">{t('shop_link')}</a></p>
+        {shopOpen
+          ? <p className="cr-shop-link"><a className="acc-link" href="#/shop">{t('shop_link')}</a></p>
+          : <p className="cr-shop-link cr-hint">{t('don_credits_hint')}</p>}
 
         <div className="cr-top">
           <Card>

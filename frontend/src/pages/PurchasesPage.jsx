@@ -7,6 +7,7 @@ import { Capacitor } from '@capacitor/core';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useEconomy } from '../context/EconomyContext';
+import { useShopOpen } from '../context/AppConfigContext';
 import { getBillingMe, openPortal, syncPurchases } from '../api/billingService';
 import { Card, PageHeader, RetroButton, Spinner } from '../components/ui';
 import TierBadge from '../components/TierBadge';
@@ -20,6 +21,7 @@ export default function PurchasesPage() {
   const { t, tp, language } = useLanguage();
   const { refreshUser } = useAuth();
   const { wallet, refreshWallet, tierOf } = useEconomy();
+  const shopOpen = useShopOpen();
   const money = useMoney();
   const locale = LOCALES[language] ?? language;
   const fmtDate = (iso) => new Intl.DateTimeFormat(locale, { dateStyle: 'long' }).format(new Date(iso));
@@ -92,7 +94,7 @@ export default function PurchasesPage() {
               {sub.can_manage && !NATIVE && (
                 <RetroButton onClick={manage} disabled={opening}>{opening ? <Spinner size={12} /> : t('shop_manage')}</RetroButton>
               )}
-              {!paying && !NATIVE && <a className="acc-link" href="#/shop">{t('purch_go_shop')}</a>}
+              {!paying && !NATIVE && shopOpen && <a className="acc-link" href="#/shop">{t('purch_go_shop')}</a>}
             </div>
           </Card.Body>
         </Card>
@@ -110,7 +112,7 @@ export default function PurchasesPage() {
               : (
                 <div className="purch-empty">
                   <p className="acc-text">{t('purch_empty')}</p>
-                  {!NATIVE && <a className="acc-link" href="#/shop">{t('purch_go_shop')}</a>}
+                  {!NATIVE && shopOpen && <a className="acc-link" href="#/shop">{t('purch_go_shop')}</a>}
                 </div>
               )}
           </Card.Body>
