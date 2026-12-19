@@ -112,3 +112,9 @@ export const listPublicRooms = async () => {
   const { data } = await api.get(`${BASE}/rooms/public`);
   return data;
 };
+
+/** Vérificateur de mot : dictionnaire de la partie + son propre chevalet (sans limite). */
+export const checkWord = async (roomId, word) => {
+  const { data } = await api.post(`${BASE}/rooms/${encodeURIComponent(roomId)}/check-word`, { word });
+  return data;
+};

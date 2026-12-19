@@ -166,3 +166,8 @@ class PlayMoveRequest(BaseModel):
 class SwapRequest(BaseModel):
     """Corps de POST /multiplayer/{room_id}/swap"""
     letters: list[str]
+
+
+class CheckWordRequest(BaseModel):
+    """Corps de POST /multiplayer/rooms/{room_id}/check-word"""
+    word: str

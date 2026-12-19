@@ -31,6 +31,8 @@ import { GAME_LANGUAGES, languageTag, languageName } from '../utils/gameLanguage
 import { useAppConfig } from '../context/AppConfigContext';
 import { useEconomy } from '../context/EconomyContext';
 import { getHint } from '../api/economyService';
+import { checkWord } from '../api/gameService';
+import WordChecker, { WordCheckerButton } from '../components/WordChecker';
 import { choosable } from '../utils/appConfig';
 import { BrandMark, BrandMasthead } from '../components/ui/BrandLogo';
 import { ConfettiBurst, FloatingDiamonds } from '../components/ui/Motion';
@@ -212,6 +214,8 @@ export default function GamePage() {
   // quand le plateau change (coup joué, tour de l'IA) ou en mode échange.
   const [rackSelection, setRackSelection] = React.useState(null); // { index, state }
   const [showHistory, setShowHistory] = React.useState(false);
+  const [showChecker, setShowChecker] = React.useState(false);   // vérificateur de mot
+  const closeChecker = React.useCallback(() => setShowChecker(false), []);
   const [askPlay, setAskPlay] = React.useState(false);   // confirmation avant de valider (réglage)
   const closeHistory = React.useCallback(() => setShowHistory(false), []);
   const selectedRackIndex =
@@ -356,6 +360,17 @@ export default function GamePage() {
       onClose={closeHistory}
       moves={game.gameState.moves}
       players={game.gameState.players}
+    />
+  );
+  // Vérificateur de mot : chevalet du joueur humain, même pendant le tour de l'IA
+  const humanPlayer = game.gameState.players.find(p => !p.is_ai);
+  const humanRack = humanPlayer?.rack ?? [];
+  const wordChecker = (
+    <WordChecker
+      open={showChecker}
+      onClose={closeChecker}
+      rack={humanRack}
+      onCheck={(word) => checkWord(game.gameId, humanPlayer?.id, word)}
     />
   );
   const pauseOverlay = game.paused && (
@@ -530,6 +545,8 @@ export default function GamePage() {
                       label={t('mg_more')}
                       items={[
                         { icon: '☰', label: t('mh_open'), onSelect: () => setShowHistory(true) },
+                        ...(humanRack.length > 0
+                          ? [{ icon: '🔎', label: t('wc_open'), onSelect: () => setShowChecker(true) }] : []),
                         ...(hintAvailable && placed === 0 && !busy && !hintBusy
                           ? [{ icon: '💡', label: hintLabel, onSelect: handleHint }] : []),
                         { icon: '✕', label: t('game_abandon'), danger: true, onSelect: () => game.setShowAbandonModal(true) },
@@ -557,6 +574,7 @@ export default function GamePage() {
           />
         )}
         {historyModal}
+        {wordChecker}
         {pauseOverlay}
       </>
     );
@@ -575,6 +593,7 @@ export default function GamePage() {
     <DesktopGameLayout>
       {pauseOverlay}
       {historyModal}
+      {wordChecker}
 
       <Toast toasts={toasts} onDismiss={dismissToast} />
       <JokerPicker open={!!game.pendingJoker} onPick={game.chooseJokerLetter} onCancel={game.cancelJoker} />
@@ -679,6 +698,7 @@ export default function GamePage() {
                     <span aria-hidden="true">💡</span> {hintBusy ? t('hint_busy') : hintLabel}
                   </button>
                 )}
+                <WordCheckerButton disabled={humanRack.length === 0} onClick={() => setShowChecker(true)} />
               </>
             )}
           </section>
