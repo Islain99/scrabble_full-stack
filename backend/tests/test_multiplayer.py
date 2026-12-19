@@ -39,7 +39,10 @@ async def sqlite_db():
         await conn.run_sync(GameHistory.__table__.create)
         from app.friends.models import FriendGroup, FriendGroupMember, Friendship, UserBlock
         from app.notifications.models import GameInvitation
-        for model in (Friendship, FriendGroup, FriendGroupMember, UserBlock, GameInvitation):
+        from app.appconfig.models import AppConfig
+        from app.economy.models import CreditTransaction
+        for model in (Friendship, FriendGroup, FriendGroupMember, UserBlock, GameInvitation,
+                      AppConfig, CreditTransaction):
             await conn.run_sync(model.__table__.create)
 
     previous = db.AsyncSessionLocal
@@ -1063,27 +1066,38 @@ async def test_rematch_keeps_the_language(client, login, players, rtdb):
 
 # ── Vérificateur de mot ───────────────────────────────────────────
 
-async def test_check_word_uses_own_rack_any_time(client, login, players, rtdb, sqlite_db):
+async def _set_credits(sessions, user, credits):
+    async with sessions() as session:
+        async with session.begin():
+            (await session.get(User, user.id)).credits = credits
+    user.credits = credits
+
+
+async def test_check_word_uses_own_rack_and_costs_credits(client, login, players, rtdb, sqlite_db):
     room_id, _ = await _start_game(client, login, players)   # c'est à Alice
     await _set_rack(sqlite_db, room_id, 0, "MAISONZ")
     await _set_rack(sqlite_db, room_id, 1, "ABCD*EF")
+    await _set_credits(sqlite_db, players["alice"], 5)
+    await _set_credits(sqlite_db, players["bruno"], 3)
     url = f"{API}/rooms/{room_id}/check-word"
 
     login(players["alice"])
     r = await client.post(url, json={"word": "Maison"})
     assert r.status_code == 200, r.text
     assert r.json()["valid"] and r.json()["formable"]
+    assert (r.json()["charged"], r.json()["credits"]) == (1, 4)             # prix par défaut : 1
 
-    # Bruno, hors de son tour : son chevalet à lui, pas celui d'Alice
+    # Bruno, hors de son tour : son chevalet à lui ; 3 crédits = 3 vérifications
     login(players["bruno"])
     writes_before = len(rtdb["set"])
-    for _ in range(10):                                        # sans limite
+    for left in (2, 1, 0):
         r = await client.post(url, json={"word": "maison"})
-        assert r.status_code == 200
+        assert r.status_code == 200 and r.json()["credits"] == left
     body = r.json()
     assert body["valid"] and not body["formable"]
     assert body["joker_letters"] == ["M"] and body["missing"] == ["I", "S", "O", "N"]
-    assert len(rtdb["set"]) == writes_before                   # rien d'écrit
+    assert (await client.post(url, json={"word": "maison"})).status_code == 402
+    assert len(rtdb["set"]) == writes_before                   # la partie n'est pas touchée
     r = await client.get(f"{API}/rooms/{room_id}")
     assert r.json()["game_state"]["current_player_index"] == 0 and r.json()["game_state"]["moves"] == []
 
@@ -1091,15 +1105,15 @@ async def test_check_word_uses_own_rack_any_time(client, login, players, rtdb, s
 async def test_check_word_refusals(client, login, players, rtdb, sqlite_db):
     async with sqlite_db() as session:
         async with session.begin():
-            carl = User(firebase_uid="uid-carl", email="carl@test.dev", display_name="Carl")
+            carl = User(firebase_uid="uid-carl", email="carl@test.dev", display_name="Carl", credits=10)
             session.add(carl)
     room_id, _ = await _start_game(client, login, players)
+    await _set_credits(sqlite_db, players["alice"], 10)
     url = f"{API}/rooms/{room_id}/check-word"
     login(carl)
     assert (await client.post(url, json={"word": "maison"})).status_code == 403
     login(players["alice"])
-    assert (await client.post(url, json={"word": "12"})).status_code == 422
-    await _set_rack(sqlite_db, room_id, 0, "")
-    assert (await client.post(url, json={"word": "maison"})).status_code == 409
+    assert (await client.post(url, json={"word": "12"})).status_code == 422       # gratuit
+    assert players["alice"].credits == 10
     await client.post(f"{API}/rooms/{room_id}/resign")
     assert (await client.post(url, json={"word": "maison"})).status_code == 409

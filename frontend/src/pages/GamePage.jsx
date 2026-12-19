@@ -362,7 +362,7 @@ export default function GamePage() {
       players={game.gameState.players}
     />
   );
-  // Vérificateur de mot : chevalet du joueur humain, même pendant le tour de l'IA
+  // Vérificateur de mot (payé en crédits) : chevalet du joueur humain, même pendant le tour de l'IA
   const humanPlayer = game.gameState.players.find(p => !p.is_ai);
   const humanRack = humanPlayer?.rack ?? [];
   const wordChecker = (
@@ -545,7 +545,7 @@ export default function GamePage() {
                       label={t('mg_more')}
                       items={[
                         { icon: '☰', label: t('mh_open'), onSelect: () => setShowHistory(true) },
-                        ...(humanRack.length > 0
+                        ...(isAuthenticated
                           ? [{ icon: '🔎', label: t('wc_open'), onSelect: () => setShowChecker(true) }] : []),
                         ...(hintAvailable && placed === 0 && !busy && !hintBusy
                           ? [{ icon: '💡', label: hintLabel, onSelect: handleHint }] : []),
@@ -698,7 +698,7 @@ export default function GamePage() {
                     <span aria-hidden="true">💡</span> {hintBusy ? t('hint_busy') : hintLabel}
                   </button>
                 )}
-                <WordCheckerButton disabled={humanRack.length === 0} onClick={() => setShowChecker(true)} />
+                {isAuthenticated && <WordCheckerButton onClick={() => setShowChecker(true)} />}
               </>
             )}
           </section>

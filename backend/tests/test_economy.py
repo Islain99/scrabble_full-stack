@@ -334,6 +334,9 @@ class StubEngine:
     def get_difficulty(self, game_id):
         return "medium"
 
+    def is_word_valid(self, word, language="fr"):
+        return word.upper() in {"AS", "AAS"}
+
 
 @pytest.fixture
 def stub_engine(app):
@@ -410,3 +413,56 @@ async def test_engine_suggest_move_does_not_play(app):
         assert hint["score"] > 0 and len(hint["placements"]) >= 2
         assert any(r == 7 and c == 7 for r, c, _ in hint["placements"])     # premier coup : case centrale
     engine.forget_game(game.game_id)
+
+
+# ── Vérificateur de mot (payé en crédits, sans limite) ────────────
+
+async def test_word_check_costs_credits_each_time(client, login, users, sqlite_db, stub_engine):
+    login(users["admin"])
+    await _rules(client, word_check_price=15)
+    login(users["bruno"])                                                   # 40 crédits, chevalet A + joker
+
+    r = await client.post("/game/check-word/g-hint", params={"player_id": 1, "word": "as"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["valid"] and body["formable"] and body["joker_letters"] == ["S"]
+    assert (body["charged"], body["credits"]) == (15, 25)
+    # Le même mot se paie de nouveau ; l'adversaire peut jouer, ce n'est pas lié au tour
+    r = await client.post("/game/check-word/g-hint", params={"player_id": 1, "word": "as"})
+    assert r.json()["credits"] == 10
+    # Plus assez : refus, rien de débité
+    r = await client.post("/game/check-word/g-hint", params={"player_id": 1, "word": "as"})
+    assert r.status_code == 402
+    assert [(k, a) for k, a, _ in await _ledger(sqlite_db, users["bruno"].id)] == [("word_check", -15)] * 2
+    assert (await _user(sqlite_db, users["bruno"].id)).credits == 10
+
+
+async def test_word_check_bad_input_is_free_and_price_zero_is_free(client, login, users, sqlite_db, stub_engine):
+    login(users["bruno"])
+    assert (await client.post("/game/check-word/g-hint",
+                              params={"player_id": 1, "word": "l'eau"})).status_code == 422
+    assert (await client.post("/game/check-word/g-hint",
+                              params={"player_id": 2, "word": "as"})).status_code == 404     # l'IA
+    assert await _ledger(sqlite_db, users["bruno"].id) == []
+
+    r = await client.post("/game/check-word/g-hint", params={"player_id": 1, "word": "aas"})
+    assert (r.json()["charged"], r.json()["credits"]) == (1, 39)                            # prix par défaut
+    assert r.json()["missing"] == ["S"]                                                      # A + joker(A)
+
+    login(users["admin"])
+    await _rules(client, word_check_price=0)
+    login(users["carla"])                                                    # 0 crédit
+    r = await client.post("/game/check-word/g-hint", params={"player_id": 1, "word": "zz"})
+    assert (r.status_code, r.json()["charged"], r.json()["valid"]) == (200, 0, False)
+
+    login(users["admin"])
+    await _rules(client, word_check_price=10, enabled=False)                 # économie coupée : gratuit
+    login(users["carla"])
+    assert (await client.post("/game/check-word/g-hint",
+                              params={"player_id": 1, "word": "as"})).json()["charged"] == 0
+
+
+async def test_word_check_price_is_public(client, login, users):
+    login(users["admin"])
+    await _rules(client, word_check_price=3)
+    assert (await client.get(f"{API}/economy/rules")).json()["word_check_price"] == 3

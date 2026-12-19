@@ -81,6 +81,7 @@ class RulesOut(BaseModel):
     daily_game_cap: int
     hint_price: int
     hints_per_game: int
+    word_check_price: int
     premium_palettes: dict[str, int]
 
 
