@@ -19,6 +19,18 @@ export const updateUser = async (id, patch) => (await api.patch(`/admin/users/${
 export const listActions = async ({ limit = 50, beforeId = null } = {}) =>
   (await api.get('/admin/actions', { params: { limit, ...(beforeId ? { before_id: beforeId } : {}) } })).data;
 
+// Journal d'audit : actions des joueurs et du système (inscription, connexion, paiement…)
+export const listAudit = async ({ limit = 50, beforeId = null, category = null, userId = null } = {}) =>
+  (await api.get('/admin/audit', { params: {
+    limit,
+    ...(beforeId ? { before_id: beforeId } : {}),
+    ...(category ? { category } : {}),
+    ...(userId ? { user_id: userId } : {}),
+  } })).data;
+
+/** { retention_days, last_24h: { account, security, billing, game, support, chat } } */
+export const getAuditSummary = async () => (await api.get('/admin/audit/summary')).data;
+
 // Sourdine dans la messagerie : route existante du lot 6 (0 = lever la sourdine)
 export { muteUser } from './chatService';
 

@@ -1,15 +1,20 @@
 // src/components/admin/AdminJournal.jsx
-// Journal des actions des administrateurs (dashboard, modération de la messagerie).
+// Journal du dashboard, en deux onglets :
+//   #/admin/journal         « Administrateurs » : actions des administrateurs (dashboard, modération)
+//   #/admin/journal/audit   « Audit » : actions des joueurs et du système (connexion, paiement…)
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { listActions } from '../../api/adminService';
 import { RetroButton, Spinner } from '../ui';
 import ActionLine from './ActionLine';
-import { errorOf } from './adminUtils';
+import AdminAudit from './AdminAudit';
+import { errorOf, goAdmin } from './adminUtils';
 
 const PAGE = 50;
 
-export default function AdminJournal() {
+const tabFromHash = () => (/^#\/admin\/journal\/audit\b/.test(window.location.hash || '') ? 'audit' : 'admins');
+
+function AdminActionsLog() {
   const { t } = useLanguage();
   const [items, setItems] = useState(null);
   const [more, setMore] = useState(false);
@@ -38,7 +43,7 @@ export default function AdminJournal() {
   };
 
   return (
-    <div className="adm-stack">
+    <>
       <p className="adm-hint">{t('adm_journal_intro')}</p>
       {error && <p className="st-note" data-tone="error">{error}</p>}
       {items === null ? <div className="adm-loading"><Spinner size={18} /></div> : items.length === 0 ? (
@@ -49,6 +54,36 @@ export default function AdminJournal() {
           {more && <div className="adm-actions"><RetroButton disabled={busy} onClick={loadMore}>{t('adm_load_more')}</RetroButton></div>}
         </section>
       )}
+    </>
+  );
+}
+
+export default function AdminJournal() {
+  const { t } = useLanguage();
+  const [tab, setTab] = useState(tabFromHash);
+
+  useEffect(() => {
+    const onHash = () => setTab(tabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const choose = (next) => {
+    setTab(next);
+    goAdmin(next === 'audit' ? 'journal/audit' : 'journal');
+  };
+
+  return (
+    <div className="adm-stack">
+      <div className="adm-seg" role="tablist" aria-label={t('adm_nav_journal')}>
+        {['admins', 'audit'].map(id => (
+          <button key={id} type="button" role="tab" aria-selected={tab === id} aria-checked={tab === id}
+                  className="adm-seg-btn" onClick={() => choose(id)}>
+            {t(id === 'audit' ? 'aud_tab' : 'aud_tab_admins')}
+          </button>
+        ))}
+      </div>
+      {tab === 'audit' ? <AdminAudit /> : <AdminActionsLog />}
     </div>
   );
 }

@@ -296,6 +296,14 @@ async def sync_subscription(db: AsyncSession, sub: dict) -> None:
         user.stripe_customer_id = _get(sub, "customer")
 
     tier, _months = await _tier_for_price(db, _subscription_price(sub))
+    cancel_at_end = bool(_get(sub, "cancel_at_period_end", default=False)) and status in ACTIVE_STATUSES
+    if (status != user.stripe_status or sub_id != user.stripe_subscription_id
+            or cancel_at_end != bool(user.stripe_cancel_at_period_end)):
+        from app.audit import service as audit
+        audit.record(db, "billing.subscription", actor=user, details={
+            "status": status, "previous": user.stripe_status, "tier": tier.slug if tier else None,
+            "cancel_at_period_end": cancel_at_end or None,
+        })
     if status in ACTIVE_STATUSES:
         if tier is None:
             logger.error("Abonnement %s : prix %s relié à aucun niveau", sub_id, _subscription_price(sub))
@@ -329,6 +337,11 @@ async def _record_purchase(db: AsyncSession, user: User, **fields) -> Optional[P
             await db.flush()
     except IntegrityError:
         return None
+    from app.audit import service as audit
+    audit.record(db, "billing.purchase", actor=user, target_type="purchase", target_id=purchase.id, details={
+        "kind": purchase.kind, "description": purchase.description, "amount": purchase.amount,
+        "currency": purchase.currency, "credits": purchase.credits or None,
+    })
     return purchase
 
 
@@ -395,6 +408,9 @@ async def _refunded(db: AsyncSession, charge: dict) -> None:
         return
     purchase.status = "refunded"
     user = await db.get(User, purchase.user_id)
+    from app.audit import service as audit
+    audit.record(db, "billing.refund", actor_id=purchase.user_id, target_type="purchase", target_id=purchase.id,
+                 details={"description": purchase.description, "amount": purchase.amount, "currency": purchase.currency})
     if user and purchase.credits:
         take = min(purchase.credits, user.credits or 0)
         if take:

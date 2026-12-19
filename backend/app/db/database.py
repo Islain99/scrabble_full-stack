@@ -71,11 +71,17 @@ async def get_db():
             detail="Base de données non disponible. Vérifiez DATABASE_URL dans Railway.",
         )
     async with AsyncSessionLocal() as session:
+        committed = False
         try:
             yield session
             await session.commit()
+            committed = True
         except Exception:
             await session.rollback()
             raise
         finally:
+            # Journal d'audit : lignes en attente écrites après la transaction (au mieux)
+            if session.info.get("audit_pending"):
+                from app.audit.service import flush_pending
+                await flush_pending(session, committed)
             await session.close()

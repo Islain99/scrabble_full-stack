@@ -320,6 +320,11 @@ async def admin_sync(user_id: int, admin: User = Depends(require_admin), db: Asy
     return SyncOut(recovered=recovered, credits=user.credits or 0, subscription=_subscription(user))
 
 
+# Journal d'audit : au plus une ligne par minute pour les webhooks refusés
+from app.audit.service import Throttle as _Throttle  # noqa: E402
+_webhook_audit = _Throttle(60)
+
+
 @router.post("/webhook", include_in_schema=False)
 async def webhook(request: Request, db: AsyncSession = Depends(get_db)):
     secrets = service.webhook_secrets()
@@ -338,6 +343,9 @@ async def webhook(request: Request, db: AsyncSession = Depends(get_db)):
     else:
         logger.error("Webhook Stripe refusé : signature invalide (le whsec_ ne correspond pas à ce webhook "
                      "ou au mode test/réel)")
+        from app.audit import service as audit
+        if _webhook_audit.allow("rejected"):
+            audit.record(db, "security.webhook_rejected", keep_on_error=True, details={"source": "stripe"})
         raise HTTPException(status_code=400, detail="Signature invalide.")
     event = json.loads(payload)
     if "data" not in event or str(event.get("object", "")).startswith("v2."):

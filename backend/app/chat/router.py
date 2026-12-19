@@ -809,6 +809,9 @@ async def report_message(message_id: int, body: Optional[ReportIn] = None, curre
                              reason=body.reason if body else None, created_at=_utcnow()))
         await db.flush()
         logger.info("Message %d signalé par user %d", msg.id, current_user.id)
+        from app.audit import service as audit
+        audit.record(db, "chat.report", actor=current_user, target_type="user", target_id=msg.author_id,
+                     details={"message": msg.id, "reason": (body.reason if body else None)})
 
 
 # ── Administration ────────────────────────────────────────────────

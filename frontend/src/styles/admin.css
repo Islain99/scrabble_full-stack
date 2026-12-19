@@ -408,3 +408,20 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 
 /* Barre d'enregistrement : un peu d'air au-dessus et une ombre nette pour la détacher du contenu */
 .adm-savebar { margin-top: 8px; box-shadow: 0 18px 40px -12px color-mix(in srgb, #000 45%, transparent); }
+
+/* ── Journal : onglet Audit ────────────────────────────────────── */
+.adm-stack > .adm-seg { align-self: flex-start; }
+.aud-filters { flex-wrap: wrap; max-width: 100%; }
+.aud-count {
+  display: inline-block; margin-left: 6px; padding: 0 5px; border-radius: 8px; font-size: 0.56rem;
+  background: var(--border-muted); color: var(--text-primary);
+}
+.adm-seg-btn[aria-checked="true"] .aud-count { background: var(--gold); color: var(--text-invert); }
+.aud-cat {
+  display: inline-block; margin-right: 4px; padding: 1px 6px; border-radius: 6px; vertical-align: 1px;
+  font-family: 'DM Mono', monospace; font-size: 0.56rem; letter-spacing: 0.08em; text-transform: uppercase;
+  border: 1px solid var(--border-primary); color: var(--text-muted);
+}
+.aud-cat[data-cat="security"] { border-color: var(--brick); color: var(--brick); }
+.aud-cat[data-cat="billing"]  { border-color: var(--olive); color: var(--olive); }
+.aud-ip { font-family: 'DM Mono', monospace; font-size: 0.68rem; }

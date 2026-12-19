@@ -165,4 +165,6 @@ async def unlock(body: UnlockIn, user: User = Depends(get_current_user), db: Asy
         raise HTTPException(status_code=402, detail=str(exc))
     db.add(UserUnlock(user_id=user.id, item_type="palette", item_key=body.item_key, via="purchase"))
     await db.flush()
+    from app.audit import service as audit
+    audit.record(db, "billing.unlock", actor=user, details={"item": body.item_key, "price": price})
     return await _wallet(db, user)
