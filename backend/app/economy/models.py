@@ -55,7 +55,7 @@ class CreditTransaction(Base):
     user_id:       Mapped[int] = mapped_column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     amount:        Mapped[int] = mapped_column(Integer, nullable=False)          # + gain, − dépense
     balance_after: Mapped[int] = mapped_column(Integer, nullable=False)
-    # signup | daily | solo_win | mp_win | mp_draw | mp_loss | hint | unlock | admin_grant | admin_debit
+    # signup | daily | solo_win | mp_win | mp_draw | mp_loss | hint | unlock | word_check | admin_grant | admin_debit
     # | purchase (pack payé) | sub_credits (crédits d'abonnement) | refund (remboursement)
     kind:          Mapped[str] = mapped_column(String(24), nullable=False)
     ref:           Mapped[Optional[str]] = mapped_column(String(80), nullable=True)   # partie, objet…

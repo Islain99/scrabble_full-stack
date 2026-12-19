@@ -128,6 +128,13 @@ export default function CreditsPage() {
               <p className="cr-note">
                 {rules.hints_per_game ? t('eco_hint_limit', { count: rules.hints_per_game }) : t('eco_hint_nolimit')}
               </p>
+              <ul className="cr-list">
+                <li className="cr-earn">
+                  <span>{t('eco_spend_word_check')}</span>
+                  <span className="cr-amount">{rules.word_check_price ? t('eco_amount', { count: rules.word_check_price }) : t('eco_free')}</span>
+                </li>
+              </ul>
+              <p className="cr-note">{t('eco_word_check_note')}</p>
             </Card.Body>
           </Card>
         </div>

@@ -29,6 +29,8 @@ class EconomyRules(BaseModel):
     # ── Dépenses ──────────────────────────────────────────────────
     hint_price: int = Field(15, ge=0, le=100_000)        # 0 = indices gratuits
     hints_per_game: int = Field(3, ge=0, le=100)         # 0 = sans limite
+    # Vérificateur de mot : prix de chaque vérification, sans limite d'usage
+    word_check_price: int = Field(1, ge=0, le=100_000)   # 0 = gratuit
     # Palettes premium : palette → prix (absente = gratuite pour tous)
     premium_palettes: dict[str, int] = Field(default_factory=dict)
 
@@ -62,7 +64,7 @@ def builtin_rules() -> EconomyRules:
 # Types de mouvements (grand livre)
 EARN_KINDS = ("signup", "daily", "solo_win", "mp_win", "mp_draw", "mp_loss")
 GAME_KINDS = ("solo_win", "mp_win", "mp_draw", "mp_loss")     # soumis au plafond quotidien
-SPEND_KINDS = ("hint", "unlock")
+SPEND_KINDS = ("hint", "unlock", "word_check")
 ADMIN_KINDS = ("admin_grant", "admin_debit")
 PAID_KINDS = ("purchase", "sub_credits", "refund")             # paiements Stripe
 ALL_KINDS = EARN_KINDS + SPEND_KINDS + ADMIN_KINDS + PAID_KINDS

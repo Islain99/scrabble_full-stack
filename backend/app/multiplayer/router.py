@@ -1178,7 +1178,7 @@ async def cancel_room(
 
 @router.post(
     "/rooms/{room_id}/check-word",
-    summary="Tester un mot avec son chevalet (à volonté, ne consomme pas le tour)",
+    summary="Tester un mot (payé en crédits, sans limite, ne consomme pas le tour)",
 )
 async def check_word_route(
     room_id: str,
@@ -1189,9 +1189,11 @@ async def check_word_route(
 ):
     """
     Dictionnaire de la langue de la partie + pièces du chevalet du joueur, lues
-    en base. Lecture seule : ni le tour, ni le délai d'inactivité ne bougent.
+    en base. Débite le prix d'une vérification (EconomyRules.word_check_price).
+    La partie n'est pas modifiée : ni le tour, ni le délai d'inactivité ne bougent.
     """
-    from api.word_check import WordCheckError, check_word
+    from app.economy import service as economy
+    from api.word_check import WordCheckError, check_word, pay_for_check
 
     engine = _get_engine(request)
     room = await _get_room_or_404(_normalize_room_id(room_id), db)
@@ -1202,10 +1204,13 @@ async def check_word_route(
 
     player_idx = _player_index_for_user(room.game_state, current_user.id, room)
     rack = (room.game_state.get("players") or [{}, {}])[player_idx].get("rack") or []
-    if not rack:
-        raise HTTPException(status_code=409, detail="Votre chevalet est vide.")
     language = room.game_state.get("language") or "fr"
     try:
-        return check_word(engine, body.word, [t.get("letter", "") for t in rack], language)
+        result = check_word(engine, body.word, [t.get("letter", "") for t in rack], language)
     except WordCheckError as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+    try:
+        charged = await pay_for_check(db, current_user, f"mp-{room.room_id}", result["word"])
+    except economy.InsufficientCredits as exc:
+        raise HTTPException(status_code=402, detail=str(exc))
+    return {**result, "charged": charged, "credits": current_user.credits or 0}

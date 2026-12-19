@@ -386,3 +386,5 @@
 }
 .wc-history .is-ok button { border-color: var(--olive); }
 .wc-history .is-ko button { border-color: var(--brick); }
+.wc-cost { margin: 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.8rem; color: var(--text-secondary); }
+.wc-balance { font-family: 'DM Mono', monospace; color: var(--text-primary); }

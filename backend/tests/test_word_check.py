@@ -1,11 +1,11 @@
 # tests/test_word_check.py
 #
-# Vérificateur de mot (api/word_check.py) et sa route solo /game/check-word.
-# La route multijoueur est testée dans tests/test_multiplayer.py.
+# Vérificateur de mot (api/word_check.py) : saisie et chevalet.
+# Routes payantes : solo dans tests/test_economy.py, multijoueur dans tests/test_multiplayer.py.
 #
 import pytest
 
-from api.models import Tile, letter_points
+from api.models import letter_points
 from api.word_check import WordCheckError, check_word, normalize_word
 
 
@@ -75,58 +75,3 @@ def test_one_letter_is_never_a_word():
 def test_english_letter_values():
     r = check_word(_Dico({"ZOO"}), "zoo", list("ZOOABCD"), "en")
     assert r["points"] == letter_points("en")["Z"] + 2 * letter_points("en")["O"]
-
-
-# ── Route solo ────────────────────────────────────────────────────
-
-async def _solo_game(client, app, rack, language="fr"):
-    r = await client.post("/game/start", params={"difficulty": "easy", "language": language},
-                          json=["Alice", "HAL 9000 (IA)"])
-    assert r.status_code == 200, r.text
-    body = r.json()
-    game = app.state.game_engine.get_game(body["game_id"])
-    human = next(p for p in game.players if not p.is_ai)
-    human.rack = [Tile(letter=l, score=letter_points(language).get(l, 0)) for l in rack]
-    return body["game_id"], human.id, next(p for p in game.players if p.is_ai).id
-
-
-@pytest.mark.anyio
-async def test_solo_route_uses_the_server_rack(client, app):
-    game_id, pid, _ = await _solo_game(client, app, "MAISO*E")
-    r = await client.post(f"/game/check-word/{game_id}", params={"player_id": pid, "word": "maison"})
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert body["valid"] and body["formable"] and body["joker_letters"] == ["N"]
-    assert body["language"] == "fr"
-
-
-@pytest.mark.anyio
-async def test_solo_route_is_unlimited(client, app):
-    game_id, pid, _ = await _solo_game(client, app, "ABCDEFG")
-    for _ in range(30):
-        r = await client.post(f"/game/check-word/{game_id}", params={"player_id": pid, "word": "cafe"})
-        assert r.status_code == 200
-    # Aucun coup n'a été joué ni le tour changé
-    game = app.state.game_engine.get_game(game_id)
-    assert game.moves == []
-
-
-@pytest.mark.anyio
-async def test_solo_route_follows_the_game_language(client, app):
-    game_id, pid, _ = await _solo_game(client, app, "HOUSEAB", language="en")
-    r = await client.post(f"/game/check-word/{game_id}", params={"player_id": pid, "word": "house"})
-    assert r.status_code == 200 and r.json()["valid"]
-    r = await client.post(f"/game/check-word/{game_id}", params={"player_id": pid, "word": "maison"})
-    assert r.status_code == 200 and not r.json()["valid"]
-
-
-@pytest.mark.anyio
-async def test_solo_route_refusals(client, app):
-    game_id, pid, ai_id = await _solo_game(client, app, "ABCDEFG")
-    url = f"/game/check-word/{game_id}"
-    assert (await client.post(url, params={"player_id": ai_id, "word": "cafe"})).status_code == 404
-    assert (await client.post(url, params={"player_id": pid, "word": "l'eau"})).status_code == 422
-    assert (await client.post("/game/check-word/inconnue", params={"player_id": pid, "word": "cafe"})).status_code == 404
-    game = app.state.game_engine.get_game(game_id)
-    next(p for p in game.players if p.id == pid).rack = []
-    assert (await client.post(url, params={"player_id": pid, "word": "cafe"})).status_code == 409

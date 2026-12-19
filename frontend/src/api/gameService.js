@@ -1,6 +1,7 @@
 // frontend/src/api/gameService.js
 import axios from 'axios';
 import { API_BASE_URL } from '../config';
+import { api } from './axiosInstance';
 
 const API_URL = `${API_BASE_URL}/game`;
 
@@ -72,11 +73,12 @@ export const abandonGame = async (gameId, playerId) => {
     return response.data.game_state;
 };
 
-/** Vérificateur de mot : dictionnaire de la partie + chevalet du joueur (sans limite). */
-export const checkWord = async (gameId, playerId, word) => {
-    const response = await axios.post(
-        `${API_URL}/check-word/${gameId}`, null,
-        { params: { player_id: playerId, word } }
-    );
-    return response.data;
-};
+/**
+ * Vérificateur de mot : dictionnaire de la partie + chevalet du joueur.
+ * Payé en crédits (jeton Firebase requis) : instance `api`, hors /api/v2 comme l'indice.
+ */
+export const checkWord = async (gameId, playerId, word) =>
+    (await api.post(`/game/check-word/${gameId}`, null, {
+        baseURL: api.defaults.baseURL.replace(/\/api\/v2\/?$/, ''),
+        params: { player_id: playerId, word },
+    })).data;

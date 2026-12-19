@@ -8,8 +8,13 @@
 #      Sinon, quelles lettres manquent (à trouver sur le plateau) ?
 #
 # Le chevalet est toujours celui que le serveur connaît : le client n'envoie
-# que le mot. Aucune limite d'utilisation, tant que le chevalet a des pièces.
+# que le mot.
 #
+# Chaque vérification coûte des crédits (EconomyRules.word_check_price, réglé
+# dans le dashboard) : sans limite d'utilisation tant que le joueur peut payer.
+# Prix à 0 ou économie désactivée : gratuit.
+#
+import secrets
 import unicodedata
 from collections import Counter
 from typing import Dict, Iterable, List
@@ -80,3 +85,20 @@ def check_word(engine, raw_word: str, rack_letters: Iterable[str], language: str
         "points": points,
         "rack": rack,
     }
+
+
+async def pay_for_check(db, user, game_ref: str, word: str) -> int:
+    """
+    Débite le prix d'une vérification ; renvoie le montant payé (0 si gratuit).
+    Solde insuffisant → economy.InsufficientCredits (rien n'est débité).
+    """
+    from app.economy import service as economy
+
+    rules = await economy.get_rules(db)
+    price = rules.word_check_price if rules.enabled else 0
+    if price <= 0:
+        return 0
+    # Référence unique par vérification : le grand livre refuse les doublons
+    await economy.apply(db, user, -price, "word_check",
+                        ref=f"{game_ref}#{secrets.token_hex(4)}"[:80], note=word)
+    return price

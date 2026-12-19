@@ -13,7 +13,7 @@ import AdminPacks from './AdminPacks';
 
 const DIFFS = ['beginner', 'easy', 'medium', 'hard_minus', 'hard'];
 const PALETTES = ['verbatile', 'vintage', 'classique', 'ocean', 'bordeaux', 'ardoise', 'lavande', 'foret', 'terracotta', 'tournesol', 'contraste'];
-const KINDS = ['signup', 'daily', 'solo_win', 'mp_win', 'mp_draw', 'mp_loss', 'hint', 'unlock', 'admin_grant', 'admin_debit',
+const KINDS = ['signup', 'daily', 'solo_win', 'mp_win', 'mp_draw', 'mp_loss', 'hint', 'unlock', 'word_check', 'admin_grant', 'admin_debit',
   'purchase', 'sub_credits', 'refund'];
 const PAGE = 50;
 
@@ -197,6 +197,14 @@ export default function AdminCredits() {
             <Num label={t('adm_cr_hint_price')} value={draft.hint_price} onChange={set('hint_price')} hint={t('adm_cr_zero_free')} />
             <Num label={t('adm_cr_hints_per_game')} value={draft.hints_per_game} max={100} onChange={set('hints_per_game')} hint={t('adm_cr_zero_unlimited')} />
           </div>
+        </fieldset>
+
+        <fieldset className="adm-fieldset">
+          <legend className="adm-field-label">{t('adm_cr_word_check_title')}</legend>
+          <div className="adm-nums">
+            <Num label={t('adm_cr_word_check_price')} value={draft.word_check_price ?? 1} onChange={set('word_check_price')} hint={t('adm_cr_zero_free')} />
+          </div>
+          <p className="adm-hint">{t('adm_cr_word_check_hint')}</p>
         </fieldset>
 
         <fieldset className="adm-fieldset">

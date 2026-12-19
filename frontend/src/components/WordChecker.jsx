@@ -2,13 +2,16 @@
 //
 // Vérificateur de mot : le joueur teste un mot avant de le poser.
 // Le serveur répond avec le dictionnaire de la langue de la partie et les
-// pièces du chevalet (jokers compris) : mot valide ? formable ? lettres
-// manquantes ? Sans limite d'utilisation, tant que le chevalet a des pièces.
+// lettres du chevalet (jokers compris) : mot valide ? formable ? lettres
+// manquantes ? Chaque vérification coûte des crédits (prix réglé dans le
+// dashboard, EconomyRules.word_check_price) : sans limite tant que le solde suffit.
 //
-// onCheck(word) → Promise<{ word, valid, formable, joker_letters, missing, points }>
+// onCheck(word) → Promise<{ word, valid, formable, joker_letters, missing, points, charged, credits }>
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { useAuth } from '../context/AuthContext';
+import { useEconomy } from '../context/EconomyContext';
 import { Modal } from './ui/Modal';
 import RetroButton from './ui/RetroButton';
 
@@ -66,7 +69,14 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
   const [error, setError] = useState('');
   const [history, setHistory] = useState([]);
   const inputRef = useRef(null);
-  const noTiles = rack.length === 0;
+  const { isAuthenticated } = useAuth();
+  const economy = useEconomy();
+  const rules = economy.rules;
+  const price = rules && rules.enabled !== false ? (rules.word_check_price ?? 0) : 0;
+  const credits = economy.credits;
+  // Solde inconnu (portefeuille en cours de chargement) : le serveur tranchera
+  const cannotPay = price > 0 && credits != null && credits < price;
+  const blocked = !isAuthenticated || cannotPay;
 
   // Nouvelle ouverture : le dernier résultat reste, le champ reprend le focus
   useEffect(() => {
@@ -80,17 +90,20 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
   const submit = async (e) => {
     e?.preventDefault();
     const w = word.trim();
-    if (!w || busy || noTiles) return;
+    if (!w || busy || blocked) return;
     setBusy(true);
     setError('');
     try {
       const res = await onCheck(w);
+      if (typeof res.credits === 'number') economy.setCredits(res.credits);
       setResult(res);
       setHistory(h => [res, ...h.filter(x => x.word !== res.word)].slice(0, HISTORY_MAX));
       setWord('');
     } catch (err) {
       setResult(null);
-      setError(err?.response?.data?.detail || t('wc_error'));
+      const status = err?.response?.status;
+      if (status === 402) economy.refreshWallet?.();
+      setError(status === 402 ? t('wc_need_credits') : (err?.response?.data?.detail || t('wc_error')));
     } finally {
       setBusy(false);
       inputRef.current?.focus();
@@ -109,8 +122,17 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
         ))}
       </div>
 
-      {noTiles ? (
-        <p className="wc-note">{t('wc_no_tiles')}</p>
+      {isAuthenticated && (
+        <p className="wc-cost">
+          <span>{price > 0 ? t('wc_cost', { price }) : t('wc_cost_free')}</span>
+          {credits != null && <span className="wc-balance">🪙 {t('wc_balance', { credits })}</span>}
+        </p>
+      )}
+
+      {!isAuthenticated ? (
+        <p className="wc-note">{t('wc_login')}</p>
+      ) : cannotPay ? (
+        <p className="wc-error">{t('wc_need_credits')} <a className="acc-link" href="#/shop">{t('shop_link')}</a></p>
       ) : (
         <form className="wc-form" onSubmit={submit}>
           <input
@@ -126,7 +148,7 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
             aria-label={t('wc_placeholder')}
           />
           <RetroButton variant="primary" type="submit" disabled={busy || !word.trim()}>
-            {busy ? '…' : t('wc_check')}
+            {busy ? '…' : price > 0 ? `${t('wc_check')} · ${price} 🪙` : t('wc_check')}
           </RetroButton>
         </form>
       )}

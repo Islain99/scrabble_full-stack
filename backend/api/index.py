@@ -293,12 +293,15 @@ async def validate_word(word: str, language: str = Query(default=DEFAULT_GAME_LA
 
 
 # ── /game/check-word ──────────────────────────────────────────────
-# Vérificateur de mot : sans limite, à tout moment de la partie, tant que le
-# joueur a des pièces. Le chevalet vient du serveur, pas du client.
+# Vérificateur de mot : chaque vérification coûte des crédits, sans limite tant
+# que le joueur peut payer. Le chevalet vient du serveur, pas du client.
 
 @app.post("/game/check-word/{game_id}", tags=["Jeu"])
-async def check_word_route(game_id: str, player_id: int, word: str):
-    from api.word_check import WordCheckError, check_word
+async def check_word_route(game_id: str, player_id: int, word: str,
+                           user: User = Depends(get_current_user),
+                           db: AsyncSession = Depends(get_db)):
+    from app.economy import service as economy
+    from api.word_check import WordCheckError, check_word, pay_for_check
 
     engine = _engine()
     game = await _load_game(engine, game_id)
@@ -307,9 +310,12 @@ async def check_word_route(game_id: str, player_id: int, word: str):
     player = next((p for p in game.players if p.id == player_id), None)
     if player is None or player.is_ai:
         raise HTTPException(status_code=404, detail="Joueur introuvable dans cette partie.")
-    if not player.rack:
-        raise HTTPException(status_code=409, detail="Votre chevalet est vide.")
     try:
-        return check_word(engine, word, [t.letter for t in player.rack], game.language)
-    except WordCheckError as exc:
+        result = check_word(engine, word, [t.letter for t in player.rack], game.language)
+    except WordCheckError as exc:                      # saisie refusée : rien à payer
         raise HTTPException(status_code=422, detail=str(exc))
+    try:
+        charged = await pay_for_check(db, user, game_id, result["word"])
+    except economy.InsufficientCredits as exc:
+        raise HTTPException(status_code=402, detail=str(exc))
+    return {**result, "charged": charged, "credits": user.credits or 0}

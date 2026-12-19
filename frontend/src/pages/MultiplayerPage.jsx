@@ -476,8 +476,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
                   label={t('mg_more')}
                   items={[
                     { icon: '⇅', label: t('mg_shuffle'), onSelect: shuffle },
-                    ...(ownRack.length > 0
-                      ? [{ icon: '🔎', label: t('wc_open'), onSelect: () => setShowChecker(true) }] : []),
+                    { icon: '🔎', label: t('wc_open'), onSelect: () => setShowChecker(true) },
                     { icon: '☰', label: t('mh_open'), onSelect: () => setShowHistory(true) },
                     { icon: '💬', label: chatUnread ? `${t('msg_game_chat')} (${chatUnread})` : t('msg_game_chat'), onSelect: () => setChatOpen(true) },
                     { icon: '✕', label: t('mp_resign'), danger: true, onSelect: () => setConfirmResign(true) },
@@ -691,7 +690,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
                 <button type="button" className="ga-hint" disabled={placed === 0 || isLoading} onClick={handleClearPlacements}>
                   <span aria-hidden="true">↺</span> {t('mg_recall')}
                 </button>
-                <WordCheckerButton disabled={ownRack.length === 0} onClick={() => setShowChecker(true)} />
+                <WordCheckerButton onClick={() => setShowChecker(true)} />
               </>
             )}
           </section>
