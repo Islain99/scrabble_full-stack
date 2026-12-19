@@ -35,17 +35,17 @@
 }
 
 /* ── Blocs communs ─────────────────────────────────────────────── */
-.adm-stack { display: flex; flex-direction: column; gap: 22px; }
+.adm-stack { display: flex; flex-direction: column; gap: 30px; }
 .adm-h2 { margin: 0; font-family: 'Playfair Display', Georgia, serif; font-size: 1.6rem; font-weight: 900; color: var(--text-primary); }
 .adm-h3 {
   margin: 0 0 10px; font-family: 'DM Mono', monospace; font-size: 0.68rem; font-weight: 500;
   letter-spacing: 0.12em; text-transform: uppercase; color: var(--text-muted);
 }
 .adm-panel {
-  padding: 16px 18px; background: var(--bg-card); border: 1px solid var(--border-muted);
-  border-radius: 16px; box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-card) 10%, transparent);
+  padding: 20px 24px; background: var(--bg-card); border: 1px solid var(--border-muted);
+  border-radius: 18px; box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-card) 10%, transparent);
 }
-.adm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.adm-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
 .adm-muted { color: var(--text-muted); }
 .adm-empty, .adm-hint {
   margin: 0; font-family: 'DM Mono', monospace; font-size: 0.72rem; line-height: 1.5; color: var(--text-muted);
@@ -70,9 +70,9 @@
 .s-chip:disabled:hover { background: transparent; color: var(--text-muted); border-color: var(--border-muted); }
 
 /* ── Chiffres clés ─────────────────────────────────────────────── */
-.adm-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
+.adm-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .adm-kpi {
-  display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; text-align: left;
+  display: flex; flex-direction: column; gap: 6px; padding: 16px 18px; text-align: left;
   background: var(--bg-card); border: 1px solid var(--border-muted); border-radius: 16px;
   box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-card) 10%, transparent); font: inherit; color: inherit;
 }
@@ -89,7 +89,7 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 
 /* ── Histogramme ───────────────────────────────────────────────── */
 .adm-chart {
-  margin: 0; padding: 14px 16px 10px; background: var(--bg-card);
+  margin: 0; padding: 18px 22px 14px; background: var(--bg-card);
   border: 1px solid var(--border-muted); border-radius: 16px; box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent), 0 1px 3px color-mix(in srgb, var(--shadow-card) 10%, transparent);
 }
 .adm-chart-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
@@ -138,7 +138,7 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 .adm-top-meta { font-family: 'DM Mono', monospace; font-size: 0.68rem; color: var(--text-muted); }
 
 /* ── Formulaires ───────────────────────────────────────────────── */
-.adm-filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.adm-filters { display: flex; flex-wrap: wrap; gap: 14px 16px; align-items: flex-end; }
 .adm-field { display: flex; flex-direction: column; gap: 5px; }
 .adm-field--grow { flex: 1; min-width: 220px; }
 .adm-field-label { font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
@@ -152,11 +152,11 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 .adm-table-wrap { overflow-x: auto; border: 1px solid var(--border-muted); border-radius: 16px; background: var(--bg-card); box-shadow: 0 12px 32px -16px color-mix(in srgb, var(--shadow-card) 40%, transparent); }
 .adm-table { width: 100%; border-collapse: collapse; font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.85rem; color: var(--text-primary); }
 .adm-table th {
-  position: sticky; top: 0; text-align: left; padding: 8px 12px; white-space: nowrap;
+  position: sticky; top: 0; text-align: left; padding: 11px 14px; white-space: nowrap;
   background: var(--bg-invert); color: var(--text-invert);
   font-family: 'DM Mono', monospace; font-size: 0.6rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
 }
-.adm-table td { padding: 8px 12px; border-top: 1px solid var(--border-muted); vertical-align: middle; }
+.adm-table td { padding: 12px 14px; border-top: 1px solid var(--border-muted); vertical-align: middle; }
 .adm-table .num { text-align: right; font-family: 'DM Mono', monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .adm-table td.adm-muted { font-family: 'DM Mono', monospace; font-size: 0.72rem; white-space: nowrap; }
 .adm-table--rows tbody tr { cursor: pointer; }
@@ -178,12 +178,12 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 /* ── Fiche joueur ──────────────────────────────────────────────── */
 .adm-profile-head { display: flex; align-items: center; gap: 16px; }
 .adm-profile-head .adm-badges { margin: 6px 0 0; gap: 6px; align-items: center; }
-.adm-kvs { margin: 0; display: flex; flex-direction: column; gap: 6px; }
-.adm-kv { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 10px; }
+.adm-kvs { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.adm-kv { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 14px; }
 .adm-kv dt { font-family: 'DM Mono', monospace; font-size: 0.64rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); padding-top: 2px; }
 .adm-kv dd { margin: 0; font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.88rem; color: var(--text-primary); overflow-wrap: anywhere; }
 .adm-bio { margin: 12px 0 0; padding-top: 10px; border-top: 1px dashed var(--border-muted); font-family: 'Libre Baskerville', Georgia, serif; font-style: italic; font-size: 0.85rem; color: var(--text-secondary); }
-.adm-action-groups { display: flex; flex-direction: column; gap: 16px; }
+.adm-action-groups { display: flex; flex-direction: column; gap: 20px; }
 .adm-action-group { display: flex; flex-direction: column; gap: 8px; }
 .adm-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .adm-confirm {
@@ -194,7 +194,7 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 /* ── Journal ───────────────────────────────────────────────────── */
 .adm-log { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; }
 .adm-log-row {
-  display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; padding: 7px 0;
+  display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 16px; padding: 12px 0;
   border-top: 1px solid var(--border-muted); font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.85rem; color: var(--text-primary);
 }
 .adm-log-row:first-child { border-top: none; }
@@ -251,13 +251,14 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 
 /* ── Lot A2 : politique de confidentialité ─────────────────────── */
 .adm-pp-form { gap: 16px; }
-.adm-pp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: end; }
+.adm-pp-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; }
+.adm-pp-row > .adm-field:last-child:has(input[type="date"]) { max-width: 280px; }
 .adm-pp-row .adm-field { min-width: 0; }
 .adm-textarea { width: 100%; box-sizing: border-box; resize: vertical; line-height: 1.5; font-size: 0.86rem; }
 .adm-pp-form .adm-field > .adm-input:not([type="date"]) { width: 100%; box-sizing: border-box; }
 .adm-pp-section {
-  margin: 0; padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 10px;
-  border: 1.5px solid var(--border-muted); border-radius: 10px;
+  margin: 0; padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 14px;
+  border: 1px solid var(--border-muted); border-radius: 14px;
 }
 .adm-pp-section[data-warning] { border-color: var(--brick); border-style: dashed; }
 .adm-pp-section legend { padding: 0 6px; }
@@ -268,8 +269,8 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 
 
 /* ── Lot A3 : abonnements ──────────────────────────────────────── */
-.adm-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
-.adm-tier { display: flex; flex-direction: column; gap: 12px; border-top: 6px solid var(--tier-color); }
+.adm-tiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; }
+.adm-tier { display: flex; flex-direction: column; gap: 14px; border-top: 6px solid var(--tier-color); }
 .adm-tier-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .adm-tier-swatch { width: 14px; height: 14px; border-radius: 50%; background: var(--tier-color); border: 1.5px solid var(--border-primary); }
 .adm-tier-title { display: flex; flex-direction: column; flex: 1; min-width: 0; }
@@ -287,11 +288,11 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 .adm-color input[type="color"] { width: 36px; height: 32px; padding: 0; border: 2px solid var(--border-primary); border-radius: 10px; background: none; cursor: pointer; }
 
 /* ── Lot A3 : crédits ──────────────────────────────────────────── */
-.adm-fieldset { margin: 0; padding: 12px 14px; border: 1.5px solid var(--border-muted); border-radius: 10px; display: flex; flex-direction: column; gap: 10px; }
+.adm-fieldset { margin: 0; padding: 16px 18px; border: 1px solid var(--border-muted); border-radius: 14px; display: flex; flex-direction: column; gap: 14px; }
 .adm-fieldset legend { padding: 0 6px; }
-.adm-nums { display: flex; flex-wrap: wrap; gap: 12px 16px; }
+.adm-nums { display: flex; flex-wrap: wrap; gap: 14px 20px; }
 .adm-num .adm-input { width: 110px; }
-.adm-premium { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px 16px; }
+.adm-premium { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 20px; }
 .adm-premium-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 4px 0; }
 .adm-premium-row .adm-check { min-width: 110px; }
 .adm-premium-row .adm-input { width: 90px; }
@@ -300,14 +301,21 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 .adm-table td[data-sign="-"], .adm-amount[data-sign="-"] { color: var(--brick); }
 .adm-amount { font-family: 'DM Mono', monospace; font-variant-numeric: tabular-nums; }
 
-/* ── Écrans étroits : la navigation passe au-dessus, en bandeau ─── */
-@media (max-width: 900px) {
-  .adm-page { padding: 1.25rem 1rem 3rem; }
-  .adm-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .sf.adm-nav-wrap { position: relative; top: auto; }
-  .adm-nav { flex-direction: row; overflow-x: auto; box-shadow: none; padding: 6px; }
+/* ── Portables et tablettes : la navigation passe au-dessus, en bandeau
+ * défilant, pour laisser toute la largeur au contenu ─── */
+@media (max-width: 1240px) {
+  .adm-layout { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .sf.adm-nav-wrap { position: sticky; top: 68px; z-index: 6; }
+  .adm-nav { flex-direction: row; overflow-x: auto; padding: 6px; gap: 4px; }
   .adm-nav-link { flex-shrink: 0; white-space: nowrap; }
   .adm-nav-soon { display: none; }
+}
+
+/* ── Écrans étroits ─── */
+@media (max-width: 900px) {
+  .adm-page { padding: 1.25rem 1rem 3rem; }
+  .sf.adm-nav-wrap { position: relative; top: auto; }
+  .adm-nav { box-shadow: none; }
   .adm-two { grid-template-columns: minmax(0, 1fr); }
   .adm-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .adm-log-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
@@ -322,16 +330,20 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 
 /* Mêmes largeurs de colonnes d'une section à l'autre */
 .adm-set-table { table-layout: fixed; min-width: 760px; }
-.adm-set-table thead th:nth-child(1) { width: 24%; }
-.adm-set-table thead th:nth-child(2) { width: 230px; }
-.adm-set-table thead th:nth-child(3) { width: 200px; }
+.adm-set-table { min-width: 820px; }
+.adm-set-table thead th:nth-child(1) { width: 20%; }
+.adm-set-table thead th:nth-child(2) { width: 240px; }
+.adm-set-table thead th:nth-child(3) { width: 230px; }
+.adm-set-table td, .adm-set-table th[scope="row"] { padding: 14px; vertical-align: middle; }
+.adm-set-table .adm-input--sm { width: 100%; max-width: 100%; box-sizing: border-box; }
+.adm-opts { gap: 6px; }
 /* Les zones de texte grandissent avec leur contenu (navigateurs récents ; sinon : `rows`) */
 .adm-textarea { field-sizing: content; min-height: 3lh; max-height: 60vh; }
 .adm-pp-row--even { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
 
 /* ── Lot A4 : messagerie ───────────────────────────────────────── */
-.adm-reports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
-.adm-report { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--border-muted); }
+.adm-reports { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+.adm-report { display: flex; flex-direction: column; gap: 10px; padding-top: 18px; border-top: 1px solid var(--border-muted); }
 .adm-report:first-child { padding-top: 0; border-top: none; }
 .adm-report-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
 .adm-quote {
@@ -351,7 +363,7 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 .adm-pf-table tr[data-mode="locked"] th[scope="row"]::after { content: ' *'; color: var(--brick); }
 
 /* ── Lot A4 : annonces ─────────────────────────────────────────── */
-.adm-anns { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 18px; }
+.adm-anns { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 24px; }
 .adm-ann { display: flex; flex-direction: column; gap: 12px; border-top: 6px solid var(--border-muted); }
 .adm-ann[data-state="live"] { border-top-color: var(--olive); }
 .adm-ann[data-state="scheduled"] { border-top-color: var(--gold, var(--brick)); }
@@ -378,9 +390,21 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
   font-family: 'DM Mono', monospace; font-size: 0.6rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-primary);
 }
 .adm-pack-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-  padding: 10px 0; border-top: 1px solid var(--border-muted); }
+  padding: 14px 0; border-top: 1px solid var(--border-muted); }
 .adm-pack-row:first-child { border-top: none; }
 .adm-pack-row[data-active="false"] { opacity: 0.6; }
 .adm-pack-row > form { flex: 1 1 100%; }
 .adm-pack-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .adm-pack-main code { font-size: 0.7rem; }
+
+/* Deux colonnes seulement quand chacune a la place de respirer */
+@media (max-width: 1000px) {
+  .adm-two { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Abonnements : le lien « Joueurs » sur sa ligne, les boutons en dessous, en bas de la carte */
+.adm-tier-actions { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--border-muted); align-items: center; gap: 10px; }
+.adm-tier-actions > .adm-link { flex-basis: 100%; text-align: left; }
+
+/* Barre d'enregistrement : un peu d'air au-dessus et une ombre nette pour la détacher du contenu */
+.adm-savebar { margin-top: 8px; box-shadow: 0 18px 40px -12px color-mix(in srgb, #000 45%, transparent); }

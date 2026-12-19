@@ -165,11 +165,10 @@ export default function AdminSubscriptions() {
                       : t('adm_tier_not_on_sale')}
                   </p>
                 )}
-                <div className="adm-actions" style={{ alignItems: 'center' }}>
+                <div className="adm-actions adm-tier-actions">
                   <button type="button" className="adm-link" onClick={() => goAdmin(tier.is_default ? 'users?tier=default' : `users?tier=${tier.id}`)}>
                     {t('adm_tier_users', { count: formatNumber(tier.users, language) })}
                   </button>
-                  <span style={{ flex: 1 }} />
                   {!tier.is_default && (
                     <RetroButton disabled={busy} onClick={() => run(() => updateTier(tier.id, { is_default: true }), 'adm_tier_saved')}>
                       {t('adm_tier_make_default')}
