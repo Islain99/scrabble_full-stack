@@ -27,6 +27,17 @@ export const design = {
     ga_exchange_confirm_one:   'Échanger {{count}} lettre',
     ga_exchange_confirm_other: 'Échanger {{count}} lettres',
     ga_legend:           'Cases bonus',
+
+    shop_credits_word:   'crédits',
+    shop_best_value:     'Meilleure offre',
+    shop_perk_badge:     'Badge à côté de ton pseudo',
+
+    lb_podium:           'Podium',
+    lb_podium_place:     'Rang {{rank}} : {{name}}',
+
+    st_overview:         'Vue d’ensemble',
+    st_edit:             'Modifier',
+    st_sections:         'Toutes les sections',
   },
   en: {
     nav_main:            'Main navigation',
@@ -54,5 +65,16 @@ export const design = {
     ga_exchange_confirm_one:   'Exchange {{count}} letter',
     ga_exchange_confirm_other: 'Exchange {{count}} letters',
     ga_legend:           'Bonus squares',
+
+    shop_credits_word:   'credits',
+    shop_best_value:     'Best value',
+    shop_perk_badge:     'Badge next to your name',
+
+    lb_podium:           'Podium',
+    lb_podium_place:     'Rank {{rank}}: {{name}}',
+
+    st_overview:         'Overview',
+    st_edit:             'Change',
+    st_sections:         'All sections',
   },
 };

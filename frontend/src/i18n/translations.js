@@ -46,6 +46,9 @@ export const translations = {
     nav_appearance:  'Apparence',
     nav_palette:     'Couleurs',
     nav_menu:        'Menu',
+    nav_scroll_prev: 'Options précédentes',
+    nav_scroll_next: 'Options suivantes',
+    nav_scroll_more: 'Plus d’options',
     nav_language:    'Langue',
 
     // Écran de jeu sur téléphone
@@ -764,6 +767,9 @@ export const translations = {
     nav_appearance:  'Appearance',
     nav_palette:     'Colors',
     nav_menu:        'Menu',
+    nav_scroll_prev: 'Previous options',
+    nav_scroll_next: 'More options',
+    nav_scroll_more: 'More options',
     nav_language:    'Language',
 
     // Game screen on phones

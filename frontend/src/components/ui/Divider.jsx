@@ -6,7 +6,7 @@ export function Divider({ heavy = false, style = {} }) {
       style={{
         border:    'none',
         borderTop: heavy
-          ? '3px solid var(--border-primary)'
+          ? '1px solid var(--border-muted)'
           : '1px solid var(--border-muted)',
         margin: 0,
         ...style,

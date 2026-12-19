@@ -1,6 +1,7 @@
 // src/components/Navbar.jsx
 import React, { useEffect, useState } from 'react';
 import { useIsMobile } from '../hooks/useViewport';
+import { useScrollHints } from '../hooks/useScrollHints';
 import { useAuth }     from '../context/AuthContext';
 import { useTheme }    from '../context/ThemeContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -98,15 +99,7 @@ export default function Navbar() {
         <BrandLogo size={34} className="app-nav-wordmark" />
       </a>
 
-      <div className="app-nav-links">
-        {NAV_LINKS.filter(l => !l.authOnly || isAuthenticated).map(link => (
-          <a key={link.hash} href={link.hash} className="app-nav-link"
-             aria-current={currentHash === link.hash ? 'page' : undefined}>
-            {link.label}
-            {link.badge > 0 && <span className="nav-badge" aria-label={t('msg_unread', { count: link.badge })}>{link.badge > 99 ? '99+' : link.badge}</span>}
-          </a>
-        ))}
-      </div>
+      <NavLinks links={NAV_LINKS.filter(l => !l.authOnly || isAuthenticated)} currentHash={currentHash} t={t} />
 
       <div className="app-nav-actions">
         {isAuthenticated ? (
@@ -255,6 +248,42 @@ function AccountMenu({
 // Une seule ligne (logo + page courante + bouton menu). Le menu s'ouvre
 // en volet sous la barre : navigation, langue, apparence, compte.
 
+// ── Destinations (ordinateur et tablette) ─────────────────────────
+// Quand la barre est trop étroite, les liens défilent à l'horizontale :
+// des dégradés et des flèches montrent qu'il en reste à gauche ou à droite,
+// et la page courante est ramenée dans la partie visible.
+
+function NavLinks({ links, currentHash, t }) {
+  const { ref, start, end, scrollByPage } = useScrollHints('x', [links.length]);
+
+  useEffect(() => {
+    const active = ref.current?.querySelector('[aria-current="page"]');
+    active?.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+  }, [currentHash, ref]);
+
+  return (
+    <div className="app-nav-scroll" data-start={start || undefined} data-end={end || undefined}>
+      {start && (
+        <button type="button" className="app-nav-arrow app-nav-arrow--prev" aria-label={t('nav_scroll_prev')}
+                onClick={() => scrollByPage(-1)}>‹</button>
+      )}
+      <div ref={ref} className="app-nav-links">
+        {links.map((link, i) => (
+          <a key={link.hash} href={link.hash} className="app-nav-link" style={{ '--i': i }}
+             aria-current={currentHash === link.hash ? 'page' : undefined}>
+            {link.label}
+            {link.badge > 0 && <span className="nav-badge" aria-label={t('msg_unread', { count: link.badge })}>{link.badge > 99 ? '99+' : link.badge}</span>}
+          </a>
+        ))}
+      </div>
+      {end && (
+        <button type="button" className="app-nav-arrow app-nav-arrow--next" aria-label={t('nav_scroll_next')}
+                onClick={() => scrollByPage(1)}>›</button>
+      )}
+    </div>
+  );
+}
+
 function MobileNavbar({
   links, currentHash, languages, language, setLanguage,
   themes, themeIcons, themeLabels, preference, setTheme, canPickPalette,
@@ -262,6 +291,7 @@ function MobileNavbar({
 }) {
   const [open, setOpen] = useState(false);
   const current = links.find(l => l.hash === currentHash);
+  const { ref: sheetRef, end: sheetEnd, start: sheetStart, scrollByPage: scrollSheet } = useScrollHints('y', [open]);
 
   // Fermer le volet : changement de page ou touche Échap
   useEffect(() => {
@@ -301,13 +331,15 @@ function MobileNavbar({
       {open && (
         <>
           <div className="mnav-backdrop" onClick={() => setOpen(false)} />
-          <div id="mnav-sheet" className="mnav-sheet">
+          <div id="mnav-sheet" ref={sheetRef} className="mnav-sheet"
+               data-start={sheetStart || undefined} data-end={sheetEnd || undefined}>
             <div className="mnav-links">
-              {links.map(link => (
+              {links.map((link, i) => (
                 <a
                   key={link.hash}
                   href={link.hash}
                   className="mnav-link"
+                  style={{ '--i': i }}
                   aria-current={currentHash === link.hash ? 'page' : undefined}
                   onClick={() => setOpen(false)}
                 >
@@ -369,6 +401,14 @@ function MobileNavbar({
                 </>
               )}
             </div>
+
+            {/* Indice de défilement : il reste des options plus bas */}
+            {sheetEnd && (
+              <button type="button" className="mnav-more" onClick={() => scrollSheet(1)}>
+                <span>{t('nav_scroll_more')}</span>
+                <span className="mnav-more-arrow" aria-hidden="true">⌄</span>
+              </button>
+            )}
           </div>
         </>
       )}

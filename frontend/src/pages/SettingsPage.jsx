@@ -1,11 +1,11 @@
 // src/pages/SettingsPage.jsx
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSettings }  from '../context/SettingsContext';
 import { useTheme }     from '../context/ThemeContext';
 import { useLanguage }  from '../context/LanguageContext';
 import { useAuth }      from '../context/AuthContext';
 import { LANGUAGES }    from '../i18n/translations';
-import { Card, PageHeader, MonoLabel, RetroButton, Spinner } from '../components/ui';
+import { Card, PageHeader, MonoLabel, RetroButton, Spinner, ScrollFade } from '../components/ui';
 import { Row, Toggle, SectionTitle } from '../components/settings/SettingsParts';
 import NotificationsCard from '../components/settings/NotificationsCard';
 import AccountCard from '../components/settings/AccountCard';
@@ -19,36 +19,58 @@ import { choosable } from '../utils/appConfig';
 
 /** Groupe de chips sélectionnables */
 const ChipGroup = ({ options, value, onChange }) => (
-  <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+  <div className="st-chips">
     {options.map(opt => {
-      const key    = opt.value ?? opt.key;
-      const active = key === value;
+      const key = opt.value ?? opt.key;
       return (
-        <button
-          key={key}
-          onClick={() => onChange(key)}
-          style={{
-            fontFamily:    "'DM Mono', monospace",
-            fontSize:      '0.72rem',
-            fontWeight:    500,
-            letterSpacing: '0.06em',
-            padding:       '6px 14px',
-            borderRadius:  '2px',
-            border:        `2px solid ${active ? 'var(--border-primary)' : 'var(--border-muted)'}`,
-            background:    active ? 'var(--bg-invert)' : 'transparent',
-            color:         active ? 'var(--text-invert)' : 'var(--text-muted)',
-            cursor:        'pointer',
-            transition:    'all 0.15s',
-            boxShadow:     active ? '2px 2px 0 var(--border-gold-dk)' : 'none',
-          }}
-        >
-          {opt.emoji && <span style={{ marginRight: '5px' }}>{opt.emoji}</span>}
+        <button key={key} type="button" className="st-chip" aria-pressed={key === value} onClick={() => onChange(key)}>
+          {opt.emoji && <span aria-hidden="true">{opt.emoji}</span>}
           {opt.short ?? opt.label}
         </button>
       );
     })}
   </div>
 );
+
+// ── Tableau de bord : sections et adresse ─────────────────────────
+// #/settings            vue d'ensemble (réglages en cours, en un coup d'œil)
+// #/settings?s=game     une section (apparence, partie, affichage, …)
+
+const SECTION_ICONS = {
+  overview: '◧', appearance: '◐', game: '♟', display: '◉',
+  behavior: '⚙', notifications: '✦', privacy: '§', account: '☺',
+};
+
+function readSection() {
+  const query = (window.location.hash || '').split('?')[1] ?? '';
+  return new URLSearchParams(query).get('s') || 'overview';
+}
+
+function useSettingsSection() {
+  const [section, setSection] = useState(readSection);
+  useEffect(() => {
+    const onHash = () => setSection(readSection());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+  return section;
+}
+
+const sectionHref = (id) => (id === 'overview' ? '#/settings' : `#/settings?s=${id}`);
+
+/** Tuile de la vue d'ensemble : un réglage en cours, un clic mène à sa section. */
+function SettingTile({ label, value, icon, href, index, edit }) {
+  return (
+    <a className="st-tile fx-rise" href={href} style={{ '--i': index }}>
+      <span className="st-tile-label">{label}</span>
+      <span className="st-tile-value">
+        {icon && <span className="st-tile-icon" aria-hidden="true">{icon}</span>}
+        <span>{value}</span>
+      </span>
+      <span className="st-tile-edit">{edit} →</span>
+    </a>
+  );
+}
 
 // ── Page principale ───────────────────────────────────────────────
 
@@ -72,7 +94,7 @@ function SyncBadge({ syncing, lastSynced, label }) {
         lastSynced ? 'var(--olive)'       :
                      'var(--border-muted)'
       }`,
-      borderRadius: '2px',
+      borderRadius: '10px',
     }}>
       {syncing && <Spinner size={10} />}
       <MonoLabel color={lastSynced && !syncing ? 'var(--olive)' : 'var(--text-muted)'}>
@@ -90,7 +112,8 @@ export default function SettingsPage() {
   } = useSettings();
 
   const { user } = useAuth();
-  const { preference, setTheme, THEMES } = useTheme();
+  const { preference, setTheme, THEMES, palette } = useTheme();
+  const requested = useSettingsSection();
   const { language, setLanguage, availableLanguages, t } = useLanguage();
   const { policy, isHidden, isLocked } = useAppConfig();
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -173,11 +196,188 @@ export default function SettingsPage() {
         ? t('sync_not_synced')
         : t('sync_guest');
 
+  // ── Sections disponibles (selon la politique de l'administrateur) ──
+
+  const sections = [
+    'overview',
+    showAppearance && 'appearance',
+    showGame && 'game',
+    displayRows.length > 0 && 'display',
+    behaviorRows.length > 0 && 'behavior',
+    user && 'notifications',
+    user && 'privacy',
+    'account',
+  ].filter(Boolean);
+  const section = sections.includes(requested) ? requested : 'overview';
+  const sectionLabel = (id) => (id === 'overview' ? t('st_overview') : t(`section_${id}`));
+
+  // ── Valeurs affichées dans la vue d'ensemble ─────────────────
+
+  const motionValue = settings.animationsEnabled === false ? 'none' : (settings.motionLevel ?? 'full');
+  const currentTheme = themeOptions.find(o => o.value === preference);
+  const currentLang = langOptions.find(o => o.value === language);
+  const currentDiff = diffOptions.find(d => d.key === settings.difficulty);
+  const currentTurn = turnOptions.find(o => o.value === settings.turnDuration);
+  const tiles = [
+    shown('themeMode') && currentTheme && { k: 'theme', s: 'appearance', label: t('row_theme'), icon: currentTheme.emoji, value: currentTheme.label },
+    shown('colorPalette') && { k: 'palette', s: 'appearance', label: t('row_palette'), icon: '◆', value: t(`palette_${palette}`) },
+    shown('language') && currentLang && { k: 'lang', s: 'appearance', label: t('row_language'), icon: currentLang.emoji, value: currentLang.label },
+    shown('difficulty') && currentDiff && { k: 'diff', s: 'game', label: t('row_difficulty'), icon: currentDiff.emoji, value: currentDiff.label },
+    shown('turnDuration') && currentTurn && { k: 'turn', s: 'game', label: t('row_turn_duration'), icon: '⏱', value: currentTurn.label },
+    shown('animationsEnabled') && { k: 'motion', s: 'display', label: t('row_animations'), icon: '✧', value: t(`motion_${motionValue}`) },
+  ].filter(Boolean);
+
+  const sectionCard = (emoji, id, rows) => (
+    <Card>
+      <Card.Header>
+        <SectionTitle emoji={emoji} label={t(`section_${id}`)} />
+      </Card.Header>
+      <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        <RowList>{rows}</RowList>
+      </Card.Body>
+    </Card>
+  );
+
+  // ── Contenu de la section ouverte ────────────────────────────
+
+  let body = null;
+  if (section === 'overview') {
+    body = (
+      <div className="st-stack">
+        <div className="st-tiles">
+          {tiles.map((tile, i) => (
+            <SettingTile key={tile.k} index={i} href={sectionHref(tile.s)} label={tile.label}
+                         icon={tile.icon} value={tile.value} edit={t('st_edit')} />
+          ))}
+        </div>
+
+        <h3 className="st-h3">{t('st_sections')}</h3>
+        <div className="st-shortcuts">
+          {sections.filter(id => id !== 'overview').map((id, i) => (
+            <a key={id} href={sectionHref(id)} className="st-shortcut fx-rise" style={{ '--i': i + tiles.length }}>
+              <span className="st-shortcut-icon" aria-hidden="true">{SECTION_ICONS[id]}</span>
+              <span className="st-shortcut-name">{sectionLabel(id)}</span>
+              <span className="st-shortcut-go" aria-hidden="true">→</span>
+            </a>
+          ))}
+        </div>
+
+        {/* ── Réinitialiser ──────────────────────────────── */}
+        <div className="st-reset">
+          {showResetConfirm ? (
+            <>
+              <MonoLabel>{t('confirm_reset')}</MonoLabel>
+              <RetroButton variant="default" onClick={() => setShowResetConfirm(false)}>
+                {t('btn_cancel')}
+              </RetroButton>
+              <RetroButton variant="danger" onClick={() => { reset(); setShowResetConfirm(false); }}>
+                {t('btn_confirm_reset')}
+              </RetroButton>
+            </>
+          ) : (
+            <RetroButton variant="default" onClick={() => setShowResetConfirm(true)}>
+              {t('btn_reset')}
+            </RetroButton>
+          )}
+        </div>
+      </div>
+    );
+  } else if (section === 'appearance') {
+    body = (
+      <Card>
+        <Card.Header>
+          <SectionTitle emoji="🎨" label={t('section_appearance')} />
+        </Card.Header>
+        <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <RowList>
+            {shown('themeMode') && (
+              <Row key="theme" label={t('row_theme')} desc={t('row_theme_desc')}>
+                <Managed locked={isLocked('themeMode')}>
+                  <ChipGroup options={themeOptions} value={preference} onChange={setTheme} />
+                </Managed>
+              </Row>
+            )}
+            {shown('colorPalette') && (
+              <div key="palette" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <Row label={t('row_palette')} desc={t('row_palette_desc')} />
+                <Managed locked={isLocked('colorPalette')}>
+                  <PalettePicker />
+                </Managed>
+              </div>
+            )}
+            {shown('language') && (
+              <Row key="language" label={t('row_language')} desc={t('row_language_desc')}>
+                <Managed locked={isLocked('language')}>
+                  <ChipGroup options={langOptions} value={language} onChange={setLanguage} />
+                </Managed>
+              </Row>
+            )}
+          </RowList>
+        </Card.Body>
+      </Card>
+    );
+  } else if (section === 'game') {
+    body = (
+      <Card>
+        <Card.Header>
+          <SectionTitle emoji="🎮" label={t('section_game')} />
+        </Card.Header>
+        <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          <RowList>
+            {shown('difficulty') && (
+              <Row key="difficulty" label={t('row_difficulty')} desc={t('row_difficulty_desc')}>
+                <Managed locked={isLocked('difficulty')}>
+                  <div className="st-diffs">
+                    {diffOptions.map(d => {
+                      const active = d.key === settings.difficulty;
+                      return (
+                        <button key={d.key} type="button" className="st-diff" aria-pressed={active}
+                                onClick={() => update('difficulty', d.key)}>
+                          <span className="st-diff-emoji" aria-hidden="true">{d.emoji}</span>
+                          <span className="st-diff-text">
+                            <span className="st-diff-name">{d.label}</span>
+                            <span className="st-diff-desc">{d.desc}</span>
+                          </span>
+                          {active && <span className="st-diff-check" aria-hidden="true">✓</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </Managed>
+              </Row>
+            )}
+            {shown('turnDuration') && (
+              <Row key="turn" label={t('row_turn_duration')} desc={t('row_turn_duration_desc')}>
+                <Managed locked={isLocked('turnDuration')}>
+                  <ChipGroup
+                    options={turnOptions}
+                    value={settings.turnDuration}
+                    onChange={v => update('turnDuration', v)}
+                  />
+                </Managed>
+              </Row>
+            )}
+          </RowList>
+        </Card.Body>
+      </Card>
+    );
+  } else if (section === 'display') {
+    body = sectionCard('👁️', 'display', displayRows);
+  } else if (section === 'behavior') {
+    body = sectionCard('⚙️', 'behavior', behaviorRows);
+  } else if (section === 'notifications') {
+    body = <NotificationsCard settings={settings} update={update} />;
+  } else if (section === 'privacy') {
+    body = <PrivacyCard />;
+  } else {
+    body = <AccountCard />;
+  }
+
   // ── Render ────────────────────────────────────────────────────
 
   return (
     <div className="s-page">
-      <div className="s-container">
+      <div className="st-page">
 
         <PageHeader
           title={t('settings_title')}
@@ -186,185 +386,24 @@ export default function SettingsPage() {
           <SyncBadge syncing={syncing} lastSynced={lastSynced} label={syncLabel} />
         </PageHeader>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="st-layout">
+          <ScrollFade className="st-nav-wrap" as="nav" innerClassName="st-nav"
+                      innerProps={{ 'aria-label': t('settings_title') }}
+                      prevLabel={t('nav_scroll_prev')} nextLabel={t('nav_scroll_next')} deps={[sections.length]}>
+            {sections.map(id => (
+              <a key={id} href={sectionHref(id)} className="st-nav-link"
+                 aria-current={id === section ? 'page' : undefined}>
+                <span className="st-nav-icon" aria-hidden="true">{SECTION_ICONS[id]}</span>
+                <span>{sectionLabel(id)}</span>
+              </a>
+            ))}
+          </ScrollFade>
 
-          {/* ── Apparence ──────────────────────────────────── */}
-          {showAppearance && (
-            <Card>
-              <Card.Header>
-                <SectionTitle emoji="🎨" label={t('section_appearance')} />
-              </Card.Header>
-              <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <RowList>
-                  {shown('themeMode') && (
-                    <Row key="theme" label={t('row_theme')} desc={t('row_theme_desc')}>
-                      <Managed locked={isLocked('themeMode')}>
-                        <ChipGroup options={themeOptions} value={preference} onChange={setTheme} />
-                      </Managed>
-                    </Row>
-                  )}
-                  {shown('colorPalette') && (
-                    <div key="palette" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                      <Row label={t('row_palette')} desc={t('row_palette_desc')} />
-                      <Managed locked={isLocked('colorPalette')}>
-                        <PalettePicker />
-                      </Managed>
-                    </div>
-                  )}
-                  {shown('language') && (
-                    <Row key="language" label={t('row_language')} desc={t('row_language_desc')}>
-                      <Managed locked={isLocked('language')}>
-                        <ChipGroup options={langOptions} value={language} onChange={setLanguage} />
-                      </Managed>
-                    </Row>
-                  )}
-                </RowList>
-              </Card.Body>
-            </Card>
-          )}
-
-          {/* ── Partie ─────────────────────────────────────── */}
-          {showGame && (
-            <Card>
-              <Card.Header>
-                <SectionTitle emoji="🎮" label={t('section_game')} />
-              </Card.Header>
-              <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <RowList>
-                  {shown('difficulty') && (
-                    <Row key="difficulty" label={t('row_difficulty')} desc={t('row_difficulty_desc')}>
-                      <Managed locked={isLocked('difficulty')}>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 'min(260px, 100%)' }}>
-                          {diffOptions.map(d => {
-                            const active = d.key === settings.difficulty;
-                            return (
-                              <button
-                                key={d.key}
-                                onClick={() => update('difficulty', d.key)}
-                                style={{
-                                  display:      'flex',
-                                  alignItems:   'center',
-                                  gap:          '10px',
-                                  padding:      '10px 14px',
-                                  borderRadius: '2px',
-                                  border:       `2px solid ${active ? 'var(--border-primary)' : 'var(--border-muted)'}`,
-                                  background:   active ? 'var(--bg-invert)' : 'transparent',
-                                  cursor:       'pointer',
-                                  transition:   'all 0.15s',
-                                  boxShadow:    active ? '3px 3px 0 var(--border-gold-dk)' : 'none',
-                                  textAlign:    'left',
-                                }}
-                              >
-                                <span style={{ fontSize: '1.1rem' }}>{d.emoji}</span>
-                                <div style={{ flex: 1 }}>
-                                  <div style={{
-                                    fontFamily: "'Playfair Display', serif",
-                                    fontSize:   '0.9rem',
-                                    fontWeight: 700,
-                                    color:      active ? 'var(--text-invert)' : 'var(--text-primary)',
-                                  }}>
-                                    {d.label}
-                                  </div>
-                                  <MonoLabel
-                                    size="xs"
-                                    color={active ? 'var(--text-invert-muted)' : 'var(--text-muted)'}
-                                    style={{ letterSpacing: '0.04em', marginTop: '2px' }}
-                                  >
-                                    {d.desc}
-                                  </MonoLabel>
-                                </div>
-                                {active && (
-                                  <span style={{ color: 'var(--gold)', fontSize: '1rem' }}>✓</span>
-                                )}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </Managed>
-                    </Row>
-                  )}
-                  {shown('turnDuration') && (
-                    <Row key="turn" label={t('row_turn_duration')} desc={t('row_turn_duration_desc')}>
-                      <Managed locked={isLocked('turnDuration')}>
-                        <ChipGroup
-                          options={turnOptions}
-                          value={settings.turnDuration}
-                          onChange={v => update('turnDuration', v)}
-                        />
-                      </Managed>
-                    </Row>
-                  )}
-                </RowList>
-              </Card.Body>
-            </Card>
-          )}
-
-          {/* ── Affichage ──────────────────────────────────── */}
-          {displayRows.length > 0 && (
-            <Card>
-              <Card.Header>
-                <SectionTitle emoji="👁️" label={t('section_display')} />
-              </Card.Header>
-              <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <RowList>{displayRows}</RowList>
-              </Card.Body>
-            </Card>
-          )}
-
-          {/* ── Comportement ───────────────────────────────── */}
-          {behaviorRows.length > 0 && (
-            <Card>
-              <Card.Header>
-                <SectionTitle emoji="⚙️" label={t('section_behavior')} />
-              </Card.Header>
-              <Card.Body style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
-                <RowList>{behaviorRows}</RowList>
-              </Card.Body>
-            </Card>
-          )}
-
-          {/* ── Notifications push (lot 7) ─────────────────── */}
-          {user && <NotificationsCard settings={settings} update={update} />}
-
-          {/* ── Confidentialité : qui voit quoi (lot 8) ────── */}
-          {user && <PrivacyCard />}
-
-          {/* ── Compte et confidentialité (lot 7) ──────────── */}
-          <AccountCard />
-
-          {/* ── Réinitialiser ──────────────────────────────── */}
-          <div style={{ textAlign: 'right', paddingBottom: '2rem' }}>
-            {showResetConfirm ? (
-              <div style={{
-                display:     'flex',
-                gap:         '10px',
-                justifyContent: 'flex-end',
-                alignItems:  'center',
-              }}>
-                <MonoLabel>{t('confirm_reset')}</MonoLabel>
-                <RetroButton
-                  variant="default"
-                  onClick={() => setShowResetConfirm(false)}
-                >
-                  {t('btn_cancel')}
-                </RetroButton>
-                <RetroButton
-                  variant="danger"
-                  onClick={() => { reset(); setShowResetConfirm(false); }}
-                >
-                  {t('btn_confirm_reset')}
-                </RetroButton>
-              </div>
-            ) : (
-              <RetroButton
-                variant="default"
-                onClick={() => setShowResetConfirm(true)}
-              >
-                {t('btn_reset')}
-              </RetroButton>
-            )}
-          </div>
-
+          <section className="st-content" aria-label={sectionLabel(section)}>
+            {/* Les sections ont déjà leur titre dans le bandeau de leur carte */}
+            {section === 'overview' && <h2 className="st-section-title">{sectionLabel(section)}</h2>}
+            <div key={section} className="st-panel">{body}</div>
+          </section>
         </div>
       </div>
     </div>

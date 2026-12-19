@@ -17,14 +17,14 @@
   padding: 0; text-align: left; cursor: pointer;
   background: var(--bg-card);
   border: 2px solid var(--border-muted);
-  border-radius: 2px;
+  border-radius: 10px;
   overflow: hidden;
   transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
 }
 .pp-card:hover { border-color: var(--border-gold); transform: translateY(-1px); }
 .pp-card[aria-checked="true"] {
   border-color: var(--border-primary);
-  box-shadow: 3px 3px 0 var(--border-gold-dk);
+  box-shadow: 0 3px 0 var(--border-gold-dk);
 }
 .pp-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
@@ -96,7 +96,7 @@
 .pp-wrap { display: flex; flex-direction: column; gap: 10px; }
 .pp-card[data-locked] .pp-scope { filter: saturate(0.55); opacity: 0.8; }
 .pp-price {
-  margin-left: auto; padding: 1px 6px; border-radius: 2px; white-space: nowrap;
+  margin-left: auto; padding: 1px 6px; border-radius: 10px; white-space: nowrap;
   border: 1px solid var(--border-gold); color: var(--text-primary);
   font-family: 'DM Mono', monospace; font-size: 0.6rem; font-weight: 500; letter-spacing: 0.04em;
 }
@@ -108,7 +108,7 @@
 }
 .pp-offer {
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px;
-  border: 2px dashed var(--border-gold); border-radius: 2px; background: var(--bg-card);
+  border: 2px dashed var(--border-gold); border-radius: 10px; background: var(--bg-card);
 }
 .pp-offer-text { margin: 0; flex: 1 1 240px; font-family: 'Libre Baskerville', Georgia, serif; font-size: 0.85rem; color: var(--text-primary); }
 .pp-offer-text[data-tone="error"] { color: var(--brick); }

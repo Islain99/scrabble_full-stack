@@ -4,7 +4,7 @@ export function PageHeader({ title, subtitle, children, style = {} }) {
   return (
     <div
       style={{
-        borderBottom:  '3px solid var(--border-primary)',
+        borderBottom:  '1px solid var(--border-muted)',
         paddingBottom: '14px',
         marginBottom:  '2rem',
         ...style,

@@ -24,13 +24,13 @@ export default function TutorialButton({ t, inline = false }) {
           : { position: 'fixed', bottom: '28px', right: '28px', zIndex: 9999, width: '44px', height: '44px' }),
         borderRadius:   '50%',
         background:     hovered ? 'var(--text-primary)' : 'var(--bg-card)',
-        border:         '2.5px solid var(--border-primary)',
+        border:         '1px solid var(--border-muted)',
         boxShadow:      inline
-          ? '2px 2px 0 var(--border-primary)'
+          ? '0 2px 0 var(--border-primary)'
           : hovered
-            ? '3px 3px 0 var(--border-primary)'
-            : '4px 4px 0 var(--border-primary)',
-        transform:      hovered ? 'translate(-1px, -1px)' : 'none',
+            ? '0 3px 0 var(--border-primary)'
+            : '0 4px 0 var(--border-primary)',
+        transform:      hovered ? 'translateY(-2px)' : 'none',
         cursor:         'pointer',
         display:        'flex',
         alignItems:     'center',
@@ -62,10 +62,10 @@ export default function TutorialButton({ t, inline = false }) {
           color:         'var(--text-primary)',
           background:    'var(--bg-card)',
           border:        '1.5px solid var(--border-muted)',
-          borderRadius:  '2px',
+          borderRadius:  '10px',
           padding:       '4px 10px',
           whiteSpace:    'nowrap',
-          boxShadow:     '2px 2px 0 var(--border-muted)',
+          boxShadow:     '0 2px 0 var(--border-muted)',
           pointerEvents: 'none',
         }}>
           {t('tuto_open_btn_title')}
