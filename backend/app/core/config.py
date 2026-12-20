@@ -12,7 +12,7 @@ def _bare_host(value: str) -> str:
 
 
 class Settings(BaseSettings):
-    APP_ENV: str = "development"
+    APP_ENV: str = "production"
     # Origines CORS (domaines du FRONTEND, ex. Vercel), séparées par des virgules.
     # Le défaut ne couvre que le dev local et l'app Capacitor : en production,
     # les domaines Vercel / personnalisés viennent de la variable ALLOWED_ORIGINS.
