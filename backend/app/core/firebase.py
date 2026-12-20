@@ -33,7 +33,7 @@ def init_firebase() -> bool:
             if settings.is_production:
                 logger.error("FIREBASE_AUTH_EMULATOR_HOST est défini en production : ignoré.")
                 return False
-            project_id = os.getenv("FIREBASE_PROJECT_ID", "demo-scrabble")
+            project_id = os.getenv("FIREBASE_PROJECT_ID", "demo-verbatile")
             firebase_admin.initialize_app(options={
                 "projectId": project_id,
                 "databaseURL": os.getenv("FIREBASE_DATABASE_URL")
@@ -45,7 +45,9 @@ def init_firebase() -> bool:
 
         # Priorité 1 : JSON inline (Railway — variable d'env)
         if settings.FIREBASE_SERVICE_ACCOUNT_JSON:
-            cred_dict = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON)
+            # strict=False : accepte les vrais sauts de ligne dans private_key
+            # (quand un éditeur de variables remplace les \n par des retours à la ligne).
+            cred_dict = json.loads(settings.FIREBASE_SERVICE_ACCOUNT_JSON, strict=False)
             cred = credentials.Certificate(cred_dict)
 
         # Priorité 2 : fichier local (développement)
