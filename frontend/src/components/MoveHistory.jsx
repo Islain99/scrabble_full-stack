@@ -6,8 +6,9 @@
 import React, { useEffect } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { RetroButton } from './ui';
+import DefinitionLink from './DefinitionLink';
 
-function MoveLine({ move, name, number, isLast }) {
+function MoveLine({ move, name, number, isLast, language }) {
   const { t, tp } = useLanguage();
   let detail;
   if (move.kind === 'play')      detail = (move.words ?? []).join(' · ');
@@ -19,13 +20,22 @@ function MoveLine({ move, name, number, isLast }) {
     <li className={isLast ? 'mh-row mh-row--last' : 'mh-row'}>
       <span className="mh-num">{number}</span>
       <span className="mh-name">{name}</span>
-      <span className={move.kind === 'play' ? 'mh-words' : 'mh-other'}>{detail}</span>
+      <span className={move.kind === 'play' ? 'mh-words' : 'mh-other'}>
+        {detail}
+        {/* Dernier coup : lien gratuit vers la définition de chaque mot formé */}
+        {isLast && move.kind === 'play' && (move.words ?? []).length > 0 && (
+          <span className="mh-defs">
+            {move.words.map(w => <DefinitionLink key={w} word={w} language={language}
+                                                 showWord={move.words.length > 1} />)}
+          </span>
+        )}
+      </span>
       <span className="mh-score">{move.kind === 'play' ? `+${move.score}` : ''}</span>
     </li>
   );
 }
 
-export default function MoveHistory({ open, onClose, moves = [], players = [] }) {
+export default function MoveHistory({ open, onClose, moves = [], players = [], language = 'fr' }) {
   const { t } = useLanguage();
 
   useEffect(() => {
@@ -55,6 +65,7 @@ export default function MoveHistory({ open, onClose, moves = [], players = [] })
                 number={total - i}
                 name={nameOf(m.player_id)}
                 isLast={i === 0}
+                language={language}
               />
             ))}
           </ol>

@@ -336,7 +336,8 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
     />
   );
   const historyModal = (
-    <MoveHistory open={showHistory} onClose={closeHistory} moves={gameState.moves} players={gameState.players} />
+    <MoveHistory open={showHistory} onClose={closeHistory} moves={gameState.moves} players={gameState.players}
+                 language={gameState.language} />
   );
   const lastMove = lastPlayedCells(gameState);
   // Vérificateur de mot : son propre chevalet, à tout moment de la partie
@@ -346,6 +347,7 @@ function PlayingScreen({ mp, roomId = null, onRematch, rematchBusy = false, addT
       open={showChecker}
       onClose={closeChecker}
       rack={ownRack}
+      language={gameState.language}
       onCheck={(word) => mpService.checkWord(roomId, word)}
     />
   );

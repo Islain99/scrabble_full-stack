@@ -30,6 +30,7 @@ import { design } from './design.js';
 import { support } from './support.js';   // support technique (joueur + dashboard)
 import { audit } from './audit.js';   // journal d'audit du dashboard
 import { monetization } from './monetization.js';
+import { adminDictionary } from './adminDictionary.js';   // dashboard › Dictionnaires (phase 7)
 import { dictionary } from './dictionary.js';   // page Dictionnaires (phase 5)   // page Don, monétisation (dashboard)
 import { payments } from './payments.js';   // parcours de paiement, mes achats   // menu du compte, panneau de jeu
 
@@ -781,6 +782,7 @@ export const translations = {
     ...audit.fr,
     ...monetization.fr,
     ...dictionary.fr,
+    ...adminDictionary.fr,
   },
 
   // ════════════════════════════════════════════════════════════════
@@ -1528,6 +1530,7 @@ export const translations = {
     ...audit.en,
     ...monetization.en,
     ...dictionary.en,
+    ...adminDictionary.en,
   },
 };
 

@@ -38,6 +38,7 @@ from app.push.router import router as push_router
 from app.account.router import router as account_router
 from app.users.privacy import router as privacy_router
 from app.admin.router import router as admin_router
+from app.admin.lexicon import router as lexicon_admin_router
 from app.appconfig.router import router as config_router
 from app.economy.router import router as economy_router
 from app.announcements.router import router as announcements_router
@@ -219,6 +220,7 @@ app.include_router(chat_router,          prefix="/api/v2")
 app.include_router(push_router,          prefix="/api/v2")
 app.include_router(account_router,       prefix="/api/v2")
 app.include_router(privacy_router,       prefix="/api/v2")
+app.include_router(lexicon_admin_router, prefix="/api/v2")   # /admin/lexicon : relais vers le service lexical
 app.include_router(admin_router,         prefix="/api/v2")
 app.include_router(config_router,        prefix="/api/v2")
 app.include_router(economy_router,       prefix="/api/v2")

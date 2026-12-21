@@ -32,6 +32,10 @@ class Settings(BaseSettings):
     # Dashboard admin : e-mails promus administrateurs à la connexion (séparés par des virgules).
     # Sert à nommer le premier administrateur ; retirer un e-mail ne rétrograde personne.
     ADMIN_EMAILS: str = ""
+    # Service lexical (dictionnaires, phase 7) : administration depuis le dashboard.
+    # La clé doit être identique sur le service verbatile-lexique ; vide = administration fermée.
+    LEXICON_SERVICE_URL: str = "https://verbatile-lex-api.up.railway.app"
+    LEXICON_SERVICE_KEY: str = ""
     # Journal d'audit (actions des joueurs et du système) : lignes effacées après ce délai.
     AUDIT_RETENTION_DAYS: int = 180
     # Suivi des erreurs (Sentry). Vide = désactivé.
