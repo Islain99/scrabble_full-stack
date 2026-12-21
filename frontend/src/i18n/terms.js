@@ -7,14 +7,14 @@
 //
 // Nom du vendeur : variable VITE_LEGAL_NAME (Vercel) ; contact : VITE_PRIVACY_CONTACT.
 
-export const TERMS_VERSION = '2026-12-19';
+export const TERMS_VERSION = '2026-12-21';
 export const LEGAL_NAME = import.meta.env.VITE_LEGAL_NAME || '';
 export const LEGAL_CONTACT = import.meta.env.VITE_PRIVACY_CONTACT || '';
 
 export const terms = {
   fr: {
     title: "Conditions d'utilisation et de vente",
-    updated: 'En vigueur depuis le 19 décembre 2026',
+    updated: 'En vigueur depuis le 21 décembre 2026',
     intro: "Ces conditions encadrent l'utilisation de l'application Verbatile et les achats qu'on peut y faire "
       + "(abonnements et crédits). En créant un compte ou en faisant un achat, vous les acceptez. Elles ne "
       + "retirent aucun droit que vous accorde la loi, notamment la Loi sur la protection du consommateur du Québec.",
@@ -128,7 +128,7 @@ export const terms = {
 
   en: {
     title: 'Terms of use and sale',
-    updated: 'Effective December 19, 2026',
+    updated: 'Effective December 21, 2026',
     intro: 'These terms govern the use of the Verbatile app and the purchases you can make in it (subscriptions '
       + 'and credits). By creating an account or making a purchase, you accept them. They do not remove any right '
       + 'the law gives you, including under Québec\'s Consumer Protection Act.',
