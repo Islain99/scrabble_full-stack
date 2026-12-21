@@ -17,6 +17,7 @@
 #   GET/PUT/DELETE /admin/chat            règles de la messagerie (lot A4)
 #   GET/PUT/DELETE /admin/profile-fields  champs du profil exigés / montrés (lot A4)
 #   /admin/announcements                  publications : brouillon, publier, retirer (lot A4)
+#   GET/PUT/DELETE /admin/features        pages ouvertes à tous ou aux connectés (page Dictionnaires)
 #
 # Les lots suivants ajouteront ici : paramètres globaux (A2), abonnements et
 # crédits (A3), messagerie, profil, notifications et publications (A4).
@@ -1084,6 +1085,62 @@ async def reset_chat_admin(admin: User = Depends(require_admin), db: AsyncSessio
         log_action(db, admin, "config.chat_reset", target_type="config")
         await db.flush()
     return await _chat_out(db)
+
+
+# ── Pages du site (phase 5 : page Dictionnaires) ──────────────────
+
+from app.appconfig.features import FEATURES_KEY, FeatureRules, get_features  # noqa: E402
+
+
+class FeaturesAdminOut(BaseModel):
+    rules: dict
+    custom: bool
+    updated_at: Optional[datetime] = None
+    updated_by_name: Optional[str] = None
+
+
+class FeaturesAdminIn(FeatureRules):
+    note: Optional[str] = None
+
+
+async def _features_out(db: AsyncSession) -> FeaturesAdminOut:
+    config_service.invalidate()
+    rules = await get_features(db)
+    row = await db.get(config_service.AppConfig, FEATURES_KEY)
+    return FeaturesAdminOut(
+        rules=rules.model_dump(), custom=row is not None,
+        updated_at=_as_utc(row.updated_at) if row else None,
+        updated_by_name=await _name_of(db, row.updated_by) if row else None,
+    )
+
+
+@router.get("/features", response_model=FeaturesAdminOut, summary="Pages du site ouvertes à tous ou aux connectés")
+async def get_features_admin(_admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    return await _features_out(db)
+
+
+@router.put("/features", response_model=FeaturesAdminOut, summary="Modifier l'accès aux pages du site")
+async def put_features_admin(body: FeaturesAdminIn, admin: User = Depends(require_admin),
+                             db: AsyncSession = Depends(get_db)):
+    config_service.invalidate()
+    before = (await get_features(db)).model_dump()
+    rules = FeatureRules(**body.model_dump(exclude={"note"}))
+    after = rules.model_dump()
+    await config_service.save(db, FEATURES_KEY, after, admin.id)
+    details: dict = {"changed": [k for k in after if after[k] != before[k]], **after}
+    if body.note and body.note.strip():
+        details["reason"] = body.note.strip()[:200]
+    log_action(db, admin, "config.features", target_type="config", details=details)
+    await db.flush()
+    return await _features_out(db)
+
+
+@router.delete("/features", response_model=FeaturesAdminOut, summary="Revenir à l'accès d'origine des pages")
+async def reset_features_admin(admin: User = Depends(require_admin), db: AsyncSession = Depends(get_db)):
+    if await config_service.delete(db, FEATURES_KEY):
+        log_action(db, admin, "config.features_reset", target_type="config")
+        await db.flush()
+    return await _features_out(db)
 
 
 # ── Champs du profil (lot A4) ─────────────────────────────────────

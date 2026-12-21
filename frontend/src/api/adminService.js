@@ -45,6 +45,11 @@ export const saveSettingsPolicy = async (policy, note) =>
 
 export const resetSettingsPolicy = async () => (await api.delete('/admin/settings')).data;
 
+// Pages du site (phase 5) : { rules: { dictionary_access: 'public' | 'logged_in' }, custom, … }
+export const getFeatures = async () => (await api.get('/admin/features')).data;
+export const saveFeatures = async (rules, note) => (await api.put('/admin/features', { ...rules, note })).data;
+export const resetFeatures = async () => (await api.delete('/admin/features')).data;
+
 /** { custom, document, updated_at, updated_by_name } */
 export const getPrivacyPolicy = async () => (await api.get('/admin/privacy-policy')).data;
 

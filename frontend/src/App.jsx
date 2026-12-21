@@ -45,6 +45,8 @@ const DonatePage      = lazy(() => import('./pages/DonatePage'));
 const TermsPage       = lazy(() => import('./pages/TermsPage'));
 // Support technique : ouvert aux invités (problème de connexion…)
 const SupportPage     = lazy(() => import('./pages/SupportPage'));
+// Dictionnaires (phase 5) : ouverts à tous, sauf si l'administrateur les réserve aux connectés
+const DictionariesPage = lazy(() => import('./pages/DictionariesPage'));
 
 import './index.css';
 import './styles/mobile.css';
@@ -55,6 +57,7 @@ import './styles/payments.css';
 import './styles/account.css';
 import './styles/motion.css';
 import './styles/modern.css';
+import './styles/dictionary.css';
 import { MotionSync } from './hooks/useMotion';
 import { BrandLoader } from './components/ui/BrandLogo';
 import { listenPushClicks } from './utils/push';
@@ -133,6 +136,7 @@ function Router() {
     if (route === '#/privacy')     return <PrivacyPage />;
     if (route === '#/terms')       return <TermsPage />;
     if (route === '#/support')     return <SupportPage />;
+    if (route === '#/dictionnaires') return <DictionariesPage />;
     if (route === '#/multiplayer') return (
       <ProtectedRoute>
         <MultiplayerPage />

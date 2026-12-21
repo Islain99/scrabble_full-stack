@@ -10,6 +10,7 @@ import { getSettingsPolicy, resetSettingsPolicy, saveSettingsPolicy } from '../.
 import { RetroButton, Spinner } from '../ui';
 import { errorOf, formatDate } from './adminUtils';
 import { optionLabel, settingLabel } from './settingsLabels';
+import AdminFeatures from './AdminFeatures';
 
 const SECTIONS = ['appearance', 'game', 'display', 'behavior', 'notifications', 'privacy'];
 const MODES = ['free', 'locked', 'hidden'];
@@ -176,6 +177,9 @@ export default function AdminSettings() {
           {section === 'appearance' && <p className="adm-hint">{t('adm_set_appearance_note')}</p>}
         </section>
       ))}
+
+      {/* Pages du site (page Dictionnaires) : enregistré à part */}
+      <AdminFeatures />
 
       <div className="adm-panel adm-reset">
         {confirmReset ? (
