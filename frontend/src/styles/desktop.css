@@ -451,3 +451,12 @@
 
 /* Lot A4 : bandeau des annonces → styles/announcements.css */
 
+
+/* Lien « Définition » vers la page Dictionnaires (phase 7) */
+.def-link {
+  font-family: 'DM Mono', monospace; font-size: 0.66rem; font-weight: 500; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--gold-dk); text-decoration: underline; text-underline-offset: 2px; white-space: nowrap;
+}
+.def-link:hover { color: var(--text-primary); }
+.def-link:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 3px; }
+.mh-defs { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 3px; }

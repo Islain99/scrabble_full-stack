@@ -360,6 +360,7 @@ export default function GamePage() {
       onClose={closeHistory}
       moves={game.gameState.moves}
       players={game.gameState.players}
+      language={game.gameState.language}
     />
   );
   // Vérificateur de mot (payé en crédits) : chevalet du joueur humain, même pendant le tour de l'IA
@@ -370,6 +371,7 @@ export default function GamePage() {
       open={showChecker}
       onClose={closeChecker}
       rack={humanRack}
+      language={game.gameState.language}
       onCheck={(word) => checkWord(game.gameId, humanPlayer?.id, word)}
     />
   );

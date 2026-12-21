@@ -15,6 +15,7 @@ import { useEconomy } from '../context/EconomyContext';
 import { useShopOpen } from '../context/AppConfigContext';
 import { Modal } from './ui/Modal';
 import RetroButton from './ui/RetroButton';
+import DefinitionLink from './DefinitionLink';
 
 const HISTORY_MAX = 6;
 
@@ -28,7 +29,7 @@ export function WordCheckerButton({ onClick, disabled }) {
   );
 }
 
-function Verdict({ result, t }) {
+function Verdict({ result, t, language }) {
   const jokers = result.joker_letters ?? [];
   const missing = result.missing ?? [];
   const playable = result.valid && result.formable;
@@ -58,11 +59,13 @@ function Verdict({ result, t }) {
       {result.formable && (
         <p className="wc-note">{t('wc_points', { points: result.points ?? 0 })}</p>
       )}
+      {/* Lien gratuit vers la page Dictionnaires, dans la langue de la partie */}
+      {result.valid && <p className="wc-note"><DefinitionLink word={result.word} language={language} /></p>}
     </div>
   );
 }
 
-export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
+export default function WordChecker({ open, onClose, onCheck, rack = [], language = 'fr' }) {
   const { t } = useLanguage();
   const [word, setWord] = useState('');
   const [busy, setBusy] = useState(false);
@@ -157,7 +160,7 @@ export default function WordChecker({ open, onClose, onCheck, rack = [] }) {
       )}
 
       {error && <p className="wc-error" role="alert">{error}</p>}
-      {result && <Verdict result={result} t={t} />}
+      {result && <Verdict result={result} t={t} language={language} />}
 
       {history.length > 1 && (
         <div className="wc-history">

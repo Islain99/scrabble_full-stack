@@ -25,6 +25,7 @@ import AdminUsers from '../components/admin/AdminUsers';
 import AdminUserDetail from '../components/admin/AdminUserDetail';
 import AdminJournal from '../components/admin/AdminJournal';
 import AdminSettings from '../components/admin/AdminSettings';
+import AdminDictionaries from '../components/admin/AdminDictionaries';
 import AdminPrivacy from '../components/admin/AdminPrivacy';
 import AdminSubscriptions from '../components/admin/AdminSubscriptions';
 import AdminPayments from '../components/admin/AdminPayments';
@@ -43,6 +44,7 @@ const SECTIONS = [
   { id: 'support',       icon: '?', ready: true },
   { id: 'journal',       icon: '≡', ready: true },
   { id: 'settings',      icon: '⚙', ready: true },
+  { id: 'dictionaries',  icon: 'Ⓐ', ready: true },
   { id: 'privacy',       icon: '§', ready: true },
   { id: 'subscriptions', icon: '★', ready: true },
   { id: 'credits',       icon: '◎', ready: true },
@@ -105,6 +107,7 @@ export default function AdminPage() {
   if (section === 'users') body = Number.isFinite(id) && id > 0 ? <AdminUserDetail key={id} userId={id} /> : <AdminUsers />;
   else if (section === 'journal') body = <AdminJournal />;
   else if (section === 'settings') body = <AdminSettings />;
+  else if (section === 'dictionaries') body = <AdminDictionaries />;
   else if (section === 'privacy') body = <AdminPrivacy />;
   else if (section === 'subscriptions') body = <AdminSubscriptions />;
   else if (section === 'credits') body = <AdminCredits />;

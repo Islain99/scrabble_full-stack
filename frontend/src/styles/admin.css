@@ -429,3 +429,27 @@ button.adm-kpi:focus-visible { outline: 2px solid var(--gold); outline-offset: 2
 /* Dashboard › Monétisation : champs du don et remise au gratuit un peu aérés */
 .adm-mon-form { display: flex; flex-direction: column; gap: 8px; }
 .adm-mon-form .adm-hint { margin-top: 0; margin-bottom: 6px; }
+
+/* ── Dictionnaires (phase 7) ───────────────────────────────────── */
+.adm-dict-tab {
+  padding: 7px 12px; border: 1.5px solid var(--border-muted); border-radius: 10px; background: transparent; cursor: pointer;
+  font-family: 'DM Mono', monospace; font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted);
+}
+.adm-dict-tab[aria-selected="true"] { background: var(--bg-invert); border-color: var(--bg-invert); color: var(--text-invert); }
+.adm-dict-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.adm-dict-form { font-family: 'DM Mono', monospace; font-weight: 500; letter-spacing: 0.08em; }
+.adm-dict-row-actions { gap: 6px; align-items: center; }
+.adm-dict-row-actions .adm-opt:disabled { opacity: 0.4; cursor: not-allowed; }
+.adm-dict-edit { display: flex; flex-direction: column; gap: 12px; padding: 6px 0; }
+.adm-dict-textarea { width: 100%; resize: vertical; min-height: 3.2em; }
+.adm-dict-picks { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-dict-draft { display: flex; flex-direction: column; gap: 12px; }
+.adm-dict-draft[data-confidence="low"] { border-color: var(--brick); }
+.adm-dict-confidence { font-family: 'DM Mono', monospace; font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); }
+.adm-dict-confidence[data-level="low"] { color: var(--brick); font-weight: 700; }
+.adm-dict-confidence[data-level="medium"] { color: var(--tobacco); }
+.adm-dict-senses { margin: 0 0 8px; padding-left: 1.4rem; display: flex; flex-direction: column; gap: 10px; }
+.adm-dict-senses li { display: flex; flex-direction: column; gap: 6px; }
+.adm-dict-forms { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.adm-dict-chip { font-family: 'DM Mono', monospace; font-size: 0.7rem; padding: 2px 7px; border: 1px solid var(--border-muted); border-radius: 8px; }
+.adm-dict-chip[data-manual] { border-color: var(--olive); color: var(--olive); }
