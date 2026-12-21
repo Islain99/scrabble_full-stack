@@ -91,6 +91,15 @@ export const terms = {
         ],
       },
       {
+        title: 'Dictionnaires et définitions',
+        items: [
+          "Les définitions, exemples et prononciations de la page Dictionnaires viennent du Wiktionnaire, et les fréquences des mots de la base Lexique. Ces données sont diffusées sous licence Creative Commons Attribution – Partage dans les mêmes conditions 4.0 (CC BY-SA 4.0).",
+          "Chaque fiche indique sa source et renvoie à sa page d'origine, dont l'historique donne la liste des auteurs.",
+          "Les corrections et ajouts apportés à ces données par Verbatile restent sous la même licence CC BY-SA 4.0 : vous pouvez les réutiliser en citant la source et en les partageant aux mêmes conditions.",
+          "La liste des mots valides au jeu n'est pas diffusée en entier : la page n'en montre que des extraits (recherche, anagrammes, listes paginées).",
+        ],
+      },
+      {
         title: 'Responsabilité',
         paragraphs: [
           "Nous ne sommes pas responsables des dommages indirects liés à l'utilisation de l'application, dans la mesure où la loi le permet. Cette limite ne s'applique pas à un consommateur lorsque la loi l'interdit, ni en cas de faute intentionnelle ou lourde.",
@@ -193,6 +202,15 @@ export const terms = {
           'Credit pack: refundable on request within 14 days of purchase if none of the pack credits have been used. A refund removes the pack credits from your balance.',
           'Subscription: cancelling stops future charges; the current period is not refunded pro rata, except for a billing error or where required by law.',
           'These terms add to the rights the law gives you and do not limit them.',
+        ],
+      },
+      {
+        title: 'Dictionaries and definitions',
+        items: [
+          "The definitions, examples and pronunciations on the Dictionaries page come from Wiktionnaire (the French Wiktionary), and word frequencies from the Lexique database. This data is distributed under the Creative Commons Attribution-ShareAlike 4.0 license (CC BY-SA 4.0).",
+          "Each entry shows its source and links to its original page, whose history lists the authors.",
+          "Corrections and additions Verbatile makes to this data stay under the same CC BY-SA 4.0 license: you may reuse them if you credit the source and share them under the same terms.",
+          "The list of valid game words is not published in full: the page only shows extracts of it (search, anagrams, paginated lists).",
         ],
       },
       {

@@ -5,10 +5,11 @@
 //   2. Puis GET /config, et de nouveau toutes les 5 minutes et au retour sur l'onglet
 // Le serveur applique aussi la politique : ce contexte sert à l'affichage
 // (réglages masqués, grisés, options retirées) et aux choix faits hors connexion.
-// Il porte aussi la monétisation : boutique ouverte, ou page « Don » à la place.
+// Il porte aussi la monétisation : boutique ouverte, ou page « Don » à la place,
+// et l'accès aux pages réglables (page Dictionnaires : tous ou joueurs connectés).
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { getPublicConfig } from '../api/configService';
-import { readCachedMonetization, readCachedPolicy, ruleOf, writeCachedPolicy } from '../utils/appConfig';
+import { readCachedFeatures, readCachedMonetization, readCachedPolicy, ruleOf, writeCachedPolicy } from '../utils/appConfig';
 
 const AppConfigContext = createContext(null);
 
@@ -18,6 +19,7 @@ const MIN_GAP_MS = 30 * 1000;              // pas plus d'une requête toutes les
 export function AppConfigProvider({ children }) {
   const [policy, setPolicy] = useState(readCachedPolicy);
   const [monetization, setMonetization] = useState(readCachedMonetization);
+  const [features, setFeatures] = useState(readCachedFeatures);
   const lastFetch = useRef(0);
 
   const reload = useCallback(async (force = false) => {
@@ -28,6 +30,7 @@ export function AppConfigProvider({ children }) {
       writeCachedPolicy(config);
       setPolicy(config.settings ?? null);
       setMonetization(config.monetization ?? null);
+      setFeatures(config.features ?? null);
     } catch {
       /* hors ligne ou serveur indisponible : la politique gardée reste valable */
     }
@@ -47,10 +50,12 @@ export function AppConfigProvider({ children }) {
     monetization,
     // Inconnue (hors ligne, serveur d'avant) : boutique ouverte, comme avant
     shopOpen: monetization?.enabled !== false,
+    // Inconnu (hors ligne, serveur d'avant) : page Dictionnaires ouverte à tous
+    dictionaryAccess: features?.dictionaryPageAccess === 'logged_in' ? 'logged_in' : 'public',
     rule: (key) => ruleOf(policy, key),
     isHidden: (key) => ruleOf(policy, key).mode === 'hidden',
     isLocked: (key) => ruleOf(policy, key).mode === 'locked',
-  }), [policy, reload, monetization]);
+  }), [policy, reload, monetization, features]);
 
   return <AppConfigContext.Provider value={value}>{children}</AppConfigContext.Provider>;
 }

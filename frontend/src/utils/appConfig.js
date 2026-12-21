@@ -34,6 +34,16 @@ export function readCachedMonetization() {
   }
 }
 
+/** Pages du site (page Dictionnaires…) gardées par l'appareil : null si inconnues (tout ouvert). */
+export function readCachedFeatures() {
+  try {
+    const raw = localStorage.getItem(CONFIG_CACHE_KEY);
+    return raw ? JSON.parse(raw)?.features ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 export function writeCachedPolicy(config) {
   try { localStorage.setItem(CONFIG_CACHE_KEY, JSON.stringify(config)); } catch { /* stockage indisponible */ }
 }

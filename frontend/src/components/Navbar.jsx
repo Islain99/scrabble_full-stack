@@ -42,6 +42,7 @@ export default function Navbar() {
     { label: t('nav_friends'),   hash: '#/friends', authOnly: true },
     { label: t('nav_messages'),  hash: '#/messages', authOnly: true, badge: unreadMessages },
     { label: t('nav_leaderboard'), hash: '#/leaderboard' },
+    { label: t('dict_nav'),      hash: '#/dictionnaires' },
   ];
   // Compte (menu de l'avatar sur ordinateur, volet sur téléphone)
   const ACCOUNT_LINKS = [
