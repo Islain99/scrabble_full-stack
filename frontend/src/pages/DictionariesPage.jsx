@@ -6,13 +6,14 @@
 // (dashboard › Paramètres › Pages du site).
 //
 // Adresses partageables : #/dictionnaires?mot=eleve, ?fiche=123,
-// ?q=chat&mode=prefix, ?tirage=AERST??&type=sub, ?liste=with-z
+// ?q=chat&mode=prefix, ?tirage=AERST??&type=sub, ?liste=with-z ;
+// langue du dictionnaire : &lang=en (défaut : langue de jeu, sinon de l'interface).
 //
-// Licence : les définitions viennent du Wiktionnaire (CC BY-SA 4.0). Chaque
+// Licence : les définitions viennent du Wiktionnaire / Wiktionary (CC BY-SA 4.0). Chaque
 // fiche renvoie à sa page d'origine et le bloc « Sources et licences » en bas de
 // page est obligatoire.
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 import { useAuth } from '../context/AuthContext';
 import { useAppConfigOptional } from '../context/AppConfigContext';
@@ -21,11 +22,21 @@ import { useToast } from '../hooks/useToast';
 import { Toast } from '../components/Toast';
 import { Card, PageHeader, MonoLabel, RetroButton, Spinner } from '../components/ui';
 import {
-  LIST_TYPES, LexiconError, findAnagrams, getLemma, getLexiconMeta, getWord, getWordList,
+  LEXICON_LANGUAGES, LIST_TYPES, LexiconError, findAnagrams, getLemma, getLexiconMeta, getWord, getWordList,
   lexiconErrorKey, searchWords,
 } from '../api/lexiconService';
 
-const LANG = 'fr';                         // seule base disponible pour l'instant (phase 6 : anglais)
+const LANGUAGE_NAMES = { fr: 'Français', en: 'English' };
+// Sources de chaque base (préfixes des codes renvoyés par /v1/meta)
+const SOURCES_BY_LANG = { fr: ['wiktionnaire-fr', 'lexique'], en: ['wiktionary-en', 'wordfreq-en'] };
+const FALLBACK_SOURCES = [
+  { code: 'wiktionnaire-fr', name: 'Wiktionnaire' }, { code: 'lexique', name: 'Lexique' },
+  { code: 'wiktionary-en', name: 'Wiktionary' }, { code: 'wordfreq-en', name: 'wordfreq' },
+];
+
+// Langue du dictionnaire consulté (fr | en), distincte de la langue de l'interface
+const DictLang = createContext('fr');
+const useDictLang = () => useContext(DictLang);
 const PAGE_SIZE = 50;
 const MAX_PAGES = 20;
 const SEARCH_MODES = ['exact', 'prefix', 'suffix', 'contains', 'pattern', 'definition'];
@@ -44,8 +55,10 @@ function readParams() {
   return new URLSearchParams(i >= 0 ? hash.slice(i + 1) : '');
 }
 
+// La langue du dictionnaire reste dans l'adresse quand le reste change
 function writeParams(params) {
-  const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''))
+  const lang = readParams().get('lang');
+  const qs = new URLSearchParams(Object.entries({ lang, ...params }).filter(([, v]) => v !== undefined && v !== null && v !== ''))
     .toString();
   // replaceState : pas d'événement hashchange, la page ne se recharge pas
   window.history.replaceState(null, '', `#/dictionnaires${qs ? `?${qs}` : ''}`);
@@ -162,9 +175,10 @@ function Status({ state, empty }) {
 
 function WordCard({ form, onLemma, onWord, onRateLimit }) {
   const { t } = useLanguage();
+  const lang = useDictLang();
   const labels = useLabels();
   const [state, run] = useLexicon(onRateLimit);
-  useEffect(() => { run(signal => getWord(LANG, form, { signal })); }, [form, run]);
+  useEffect(() => { run(signal => getWord(lang, form, { signal })); }, [lang, form, run]);
   const w = state.data;
 
   return (
@@ -237,9 +251,10 @@ function WordCard({ form, onLemma, onWord, onRateLimit }) {
 
 function LemmaSheet({ id, onWord, onRateLimit }) {
   const { t } = useLanguage();
+  const lang = useDictLang();
   const labels = useLabels();
   const [state, run] = useLexicon(onRateLimit);
-  useEffect(() => { run(signal => getLemma(LANG, id, { signal })); }, [id, run]);
+  useEffect(() => { run(signal => getLemma(lang, id, { signal })); }, [lang, id, run]);
   const l = state.data;
 
   return (
@@ -304,6 +319,7 @@ function LemmaSheet({ id, onWord, onRateLimit }) {
 
 function SearchTab({ initial, onOpen, onRateLimit }) {
   const { t } = useLanguage();
+  const lang = useDictLang();
   const labels = useLabels();
   const [q, setQ] = useState(initial.q);
   const [mode, setMode] = useState(initial.mode);
@@ -313,8 +329,8 @@ function SearchTab({ initial, onOpen, onRateLimit }) {
   useEffect(() => {
     if (!submitted) return;
     writeParams({ q: submitted.q, mode: submitted.mode, page: submitted.page > 1 ? submitted.page : undefined });
-    run(signal => searchWords(LANG, submitted, { signal }));
-  }, [submitted, run]);
+    run(signal => searchWords(lang, submitted, { signal }));
+  }, [lang, submitted, run]);
 
   const onSubmit = (e) => {
     e.preventDefault();
@@ -330,7 +346,7 @@ function SearchTab({ initial, onOpen, onRateLimit }) {
       <form className="dict-search" onSubmit={onSubmit} role="search">
         <label className="dict-sr" htmlFor="dict-q">{t('dict_search_label')}</label>
         <input id="dict-q" className="dict-input" value={q} maxLength={60} autoComplete="off" spellCheck={false}
-               placeholder={t(`dict_ph_${mode}`)} onChange={e => setQ(e.target.value)} />
+               placeholder={t(`dict_ph_${mode}_${lang}`)} onChange={e => setQ(e.target.value)} />
         <RetroButton variant="primary" type="submit">{t('dict_search')}</RetroButton>
       </form>
       <Chips label={t('dict_mode')} value={mode} onChange={setMode}
@@ -372,14 +388,15 @@ function SearchTab({ initial, onOpen, onRateLimit }) {
 
 function AnagramsTab({ initial, onOpen, onRateLimit }) {
   const { t } = useLanguage();
+  const lang = useDictLang();
   const [letters, setLetters] = useState(initial.letters);
   const [mode, setMode] = useState(initial.mode);
   const [state, run] = useLexicon(onRateLimit);
 
   const go = useCallback((l, m) => {
     writeParams({ tirage: l, type: m });
-    run(signal => findAnagrams(LANG, { letters: l, mode: m }, { signal }));
-  }, [run]);
+    run(signal => findAnagrams(lang, { letters: l, mode: m }, { signal }));
+  }, [lang, run]);
 
   useEffect(() => { if (initial.letters) go(initial.letters, initial.mode); }, [initial.letters, initial.mode, go]);
 
@@ -435,13 +452,14 @@ function AnagramsTab({ initial, onOpen, onRateLimit }) {
 
 function ListsTab({ initial, onOpen, onRateLimit }) {
   const { t } = useLanguage();
+  const lang = useDictLang();
   const [list, setList] = useState({ type: initial.type, page: 1 });
   const [state, run] = useLexicon(onRateLimit);
 
   useEffect(() => {
     writeParams({ liste: list.type, page: list.page > 1 ? list.page : undefined });
-    run(signal => getWordList(LANG, list.type, { page: list.page }, { signal }));
-  }, [list, run]);
+    run(signal => getWordList(lang, list.type, { page: list.page }, { signal }));
+  }, [lang, list, run]);
 
   return (
     <div className="dict-stack">
@@ -465,6 +483,7 @@ function ListsTab({ initial, onOpen, onRateLimit }) {
 
 function LicenseBlock() {
   const { t, language } = useLanguage();
+  const lang = useDictLang();
   const [meta, setMeta] = useState(null);
   useEffect(() => {
     const c = new AbortController();
@@ -473,7 +492,7 @@ function LicenseBlock() {
   }, []);
   const notice = meta?.data_license?.notice?.[language] ?? meta?.data_license?.notice?.fr ?? t('dict_license_notice');
   const licenseUrl = meta?.data_license?.url ?? 'https://creativecommons.org/licenses/by-sa/4.0/';
-  const fr = meta?.languages?.find(l => l.language === 'fr');
+  const current = meta?.languages?.find(l => l.language === lang);
 
   return (
     <footer className="dict-license" aria-labelledby="dict-license-title">
@@ -482,12 +501,11 @@ function LicenseBlock() {
         {notice}{' '}
         <a className="acc-link" href={licenseUrl} target="_blank" rel="noopener noreferrer">{t('dict_license_link')}</a>
       </p>
-      <p>{t('dict_license_attribution')}</p>
+      <p>{t(`dict_license_attribution_${lang}`)}</p>
       <ul className="dict-sources">
-        {(meta?.sources ?? [
-          { code: 'wiktionnaire-fr', name: 'Wiktionnaire', license: 'CC BY-SA 4.0', license_url: licenseUrl },
-          { code: 'lexique', name: 'Lexique', license: 'CC BY-SA 4.0', license_url: licenseUrl },
-        ]).map(s => (
+        {(meta?.sources ?? FALLBACK_SOURCES.map(s => ({ ...s, license: 'CC BY-SA 4.0', license_url: licenseUrl })))
+          .filter(s => SOURCES_BY_LANG[lang].some(prefix => s.code.startsWith(prefix)))
+          .map(s => (
           <li key={`${s.code}-${s.version ?? ''}`}>
             <strong>{s.name}</strong>
             {s.version && <span className="dict-muted"> ({s.version})</span>}
@@ -498,9 +516,9 @@ function LicenseBlock() {
           </li>
         ))}
       </ul>
-      {fr && (
+      {current && (
         <p className="dict-muted">
-          {t('dict_version', { version: fr.version, forms: (fr.game_forms ?? 0).toLocaleString(language), lemmas: (fr.lemmas ?? 0).toLocaleString(language) })}
+          {t(`dict_version_${lang}`, { version: current.version, forms: (current.game_forms ?? 0).toLocaleString(language), lemmas: (current.lemmas ?? 0).toLocaleString(language) })}
         </p>
       )}
       <p className="dict-muted">{t('dict_license_game_list')} <a className="acc-link" href="#/terms">{t('dict_terms_link')}</a></p>
@@ -510,8 +528,9 @@ function LicenseBlock() {
 
 // ── Page ──────────────────────────────────────────────────────────
 
-function initialState() {
+function initialState(fallbackLang) {
   const p = readParams();
+  const lang = LEXICON_LANGUAGES.includes(p.get('lang')) ? p.get('lang') : fallbackLang;
   const mode = SEARCH_MODES.includes(p.get('mode')) ? p.get('mode') : 'exact';
   let tab = 'search';
   if (p.get('tirage')) tab = 'anagrams';
@@ -520,6 +539,7 @@ function initialState() {
   if (p.get('mot')) selected = { type: 'word', form: p.get('mot') };
   else if (/^\d+$/.test(p.get('fiche') ?? '')) selected = { type: 'lemma', id: Number(p.get('fiche')) };
   return {
+    lang,
     tab,
     selected,
     search: { q: p.get('q') ?? p.get('mot') ?? '', mode: p.get('q') ? mode : 'exact' },
@@ -528,11 +548,22 @@ function initialState() {
   };
 }
 
+const BLANK_START = {
+  search: { q: '', mode: 'exact' },
+  anagrams: { letters: '', mode: 'sub' },
+  lists: { type: 'two-letters' },
+};
+
 function Dictionaries() {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const { settings } = useSettings();
   const { toasts, addToast, dismissToast } = useToast();
-  const [init] = useState(initialState);
+  // Par défaut : la langue de jeu, sinon celle de l'interface
+  const [init] = useState(() => initialState(
+    [settings?.gameLanguage, language].find(l => LEXICON_LANGUAGES.includes(l)) ?? 'fr'));
+  const [lang, setLang] = useState(init.lang);
+  // Après un changement de langue, les onglets repartent vides (pas l'adresse d'arrivée)
+  const [start, setStart] = useState(init);
   const [tab, setTab] = useState(init.tab);
   const [selected, setSelected] = useState(init.selected);
   const detailRef = useRef(null);
@@ -548,19 +579,25 @@ function Dictionaries() {
 
   const switchTab = (next) => { setTab(next); setSelected(null); writeParams({}); };
 
-  const englishGame = settings?.gameLanguage === 'en';
+  const switchLang = (next) => {
+    if (next === lang) return;
+    setLang(next); setSelected(null); setStart(BLANK_START); writeParams({ lang: next });
+  };
+
+  // Adresse partageable : la langue y figure dès l'arrivée sur la page
+  useEffect(() => {
+    if (readParams().get('lang') !== init.lang) writeParams({ ...Object.fromEntries(readParams()), lang: init.lang });
+  }, [init.lang]);
 
   return (
     <div className="s-page">
       <div className="dict-page">
         <PageHeader title={t('dict_title')} subtitle={t('dict_subtitle')} />
 
-        {englishGame && <p className="st-note dict-note" role="note">{t('dict_en_soon')}</p>}
-
         <div className="dict-langs">
           <MonoLabel>{t('dict_language')}</MonoLabel>
-          <Chips label={t('dict_language')} value={LANG} onChange={() => {}}
-                 options={[{ v: 'fr', l: 'Français' }, { v: 'en', l: `English · ${t('dict_soon')}`, disabled: true, title: t('dict_en_soon') }]} />
+          <Chips label={t('dict_language')} value={lang} onChange={switchLang}
+                 options={LEXICON_LANGUAGES.map(v => ({ v, l: LANGUAGE_NAMES[v] ?? v }))} />
         </div>
 
         <div className="dict-tabs" role="tablist" aria-label={t('dict_title')}>
@@ -572,11 +609,13 @@ function Dictionaries() {
           ))}
         </div>
 
-        <div className="dict-layout" data-detail={selected ? '' : undefined}>
+        <DictLang.Provider value={lang}>
+        {/* Changer de langue repart d'une page vierge (recherche, tirage, liste) */}
+        <div key={lang} className="dict-layout" data-detail={selected ? '' : undefined}>
           <div className="dict-main" role="tabpanel">
-            {tab === 'search' && <SearchTab initial={init.search} onOpen={open} onRateLimit={onRateLimit} />}
-            {tab === 'anagrams' && <AnagramsTab initial={init.anagrams} onOpen={open} onRateLimit={onRateLimit} />}
-            {tab === 'lists' && <ListsTab initial={init.lists} onOpen={open} onRateLimit={onRateLimit} />}
+            {tab === 'search' && <SearchTab initial={start.search} onOpen={open} onRateLimit={onRateLimit} />}
+            {tab === 'anagrams' && <AnagramsTab initial={start.anagrams} onOpen={open} onRateLimit={onRateLimit} />}
+            {tab === 'lists' && <ListsTab initial={start.lists} onOpen={open} onRateLimit={onRateLimit} />}
           </div>
           {selected && (
             <aside className="dict-detail" ref={detailRef} aria-live="polite">
@@ -591,6 +630,7 @@ function Dictionaries() {
         </div>
 
         <LicenseBlock />
+        </DictLang.Provider>
       </div>
       <Toast toasts={toasts} onDismiss={dismissToast} />
     </div>

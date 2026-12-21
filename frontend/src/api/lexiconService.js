@@ -11,8 +11,8 @@
 const DEFAULT_URL = 'https://verbatile-lex-api.up.railway.app';
 export const LEXICON_API_URL = (import.meta.env.VITE_LEXICON_API_URL || DEFAULT_URL).replace(/\/+$/, '');
 
-// Seule la base française existe pour l'instant (l'anglaise arrive à la phase 6)
-export const LEXICON_LANGUAGES = ['fr'];
+// Bases publiées : français (Wiktionnaire + Lexique), anglais (Wiktionary + wordfreq)
+export const LEXICON_LANGUAGES = ['fr', 'en'];
 
 export class LexiconError extends Error {
   constructor(status, code, message, retryAfter = null) {
