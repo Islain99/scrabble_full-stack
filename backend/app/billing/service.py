@@ -146,13 +146,51 @@ def _locale(language: Optional[str]) -> str:
     return "en" if (language or "").startswith("en") else "fr-CA"
 
 
+def _stripe_error(exc: Exception) -> Optional[BillingError]:
+    """Erreur Stripe → message lisible (sinon la page n'affiche qu'une erreur générique)."""
+    import stripe
+    if not isinstance(exc, stripe.StripeError):
+        return None
+    logger.error("Stripe a refusé la demande : %s", exc)
+    detail = getattr(exc, "user_message", None) or str(exc)
+    return BillingError(f"Stripe a refusé la demande : {detail}", 502)
+
+
+def _missing_customer(exc: Exception) -> bool:
+    """Client Stripe inconnu (autre compte, autre mode test/réel, ou supprimé)."""
+    import stripe
+    return (isinstance(exc, stripe.InvalidRequestError)
+            and getattr(exc, "code", None) == "resource_missing"
+            and getattr(exc, "param", None) == "customer")
+
+
+async def _create_checkout(db: AsyncSession, user: User, params: dict) -> str:
+    """Ouvre une session Checkout ; recrée le client Stripe s'il n'existe plus."""
+    for attempt in (1, 2):
+        try:
+            session = await client().v1.checkout.sessions.create_async(params=params)
+            return session["url"]
+        except Exception as exc:
+            if attempt == 1 and _missing_customer(exc):
+                logger.warning("Client Stripe %s introuvable pour le joueur %s : recréé",
+                               user.stripe_customer_id, user.id)
+                user.stripe_customer_id = None
+                params = params | {"customer": await ensure_customer(db, user)}
+                continue
+            raise (_stripe_error(exc) or exc) from exc
+    raise BillingError("Stripe ne répond pas pour le moment.", 502)
+
+
 async def ensure_customer(db: AsyncSession, user: User) -> str:
     if user.stripe_customer_id:
         return user.stripe_customer_id
-    customer = await client().v1.customers.create_async(params={
-        "email": user.email,
-        "metadata": {"user_id": str(user.id)},
-    })
+    try:
+        customer = await client().v1.customers.create_async(params={
+            "email": user.email,
+            "metadata": {"user_id": str(user.id)},
+        })
+    except Exception as exc:
+        raise (_stripe_error(exc) or exc) from exc
     user.stripe_customer_id = customer["id"]
     await db.flush()
     return user.stripe_customer_id
@@ -210,8 +248,7 @@ async def checkout_subscription(db: AsyncSession, user: User, tier: Subscription
         "metadata": meta,
         "subscription_data": {"metadata": meta},
     }
-    session = await client().v1.checkout.sessions.create_async(params=params)
-    return session["url"]
+    return await _create_checkout(db, user, params)
 
 
 async def checkout_credits(db: AsyncSession, user: User, pack: CreditPack, terms_version: str,
@@ -226,8 +263,7 @@ async def checkout_credits(db: AsyncSession, user: User, pack: CreditPack, terms
         "metadata": {"user_id": str(user.id), "pack_id": str(pack.id), "kind": "credits"},
         "invoice_creation": {"enabled": True},          # reçu PDF envoyé par Stripe
     }
-    session = await client().v1.checkout.sessions.create_async(params=params)
-    return session["url"]
+    return await _create_checkout(db, user, params)
 
 
 DONATION_NAME = {"fr": "Soutien à Verbatile", "en": "Support Verbatile"}
@@ -252,18 +288,20 @@ async def checkout_donation(db: AsyncSession, user: User, amount: int, language:
         "invoice_creation": {"enabled": True},          # reçu envoyé par Stripe
     }
     params.pop("allow_promotion_codes", None)
-    session = await client().v1.checkout.sessions.create_async(params=params)
-    return session["url"]
+    return await _create_checkout(db, user, params)
 
 
 async def portal_url(db: AsyncSession, user: User) -> str:
     if not user.stripe_customer_id:
         raise BillingError("Aucun achat enregistré pour ce compte.", 404)
     base = get_settings().public_app_url
-    session = await client().v1.billing_portal.sessions.create_async(params={
-        "customer": user.stripe_customer_id,
-        "return_url": f"{base}/#/shop",
-    })
+    try:
+        session = await client().v1.billing_portal.sessions.create_async(params={
+            "customer": user.stripe_customer_id,
+            "return_url": f"{base}/#/shop",
+        })
+    except Exception as exc:
+        raise (_stripe_error(exc) or exc) from exc
     return session["url"]
 
 
