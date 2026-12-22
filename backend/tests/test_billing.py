@@ -573,3 +573,33 @@ async def test_reset_tiers_refused_with_live_key(client, fake_stripe, as_admin, 
 async def test_monetization_admin_only(client, fake_stripe, logged_in):
     assert (await client.get(f"{API}/admin/monetization")).status_code == 403
     assert (await client.put(f"{API}/admin/monetization", json={"enabled": False})).status_code == 403
+
+
+async def test_donation_recreates_missing_stripe_customer(client, fake_stripe, as_admin, sessions):
+    """Client Stripe d'un autre compte ou de l'autre mode : recréé, le don s'ouvre quand même."""
+    import stripe
+    async with sessions() as s, s.begin():
+        (await s.get(User, 1)).stripe_customer_id = "cus_ancien"
+    await _close_shop(client)
+
+    def create(params):
+        if params["customer"] == "cus_ancien":
+            raise stripe.InvalidRequestError("No such customer: 'cus_ancien'", "customer", code="resource_missing")
+        return {"url": "https://checkout.stripe.test/s"}
+    fake_stripe.v1.checkout.sessions.create_async = _Recorder(create)
+    r = await client.post(f"{API}/donate", json={"amount": 500})
+    assert r.status_code == 200, r.text
+    assert [c[1]["params"]["customer"] for c in fake_stripe.v1.checkout.sessions.create_async.calls] == ["cus_ancien", "cus_1"]
+    assert (await _user(sessions)).stripe_customer_id == "cus_1"
+
+
+async def test_donation_shows_stripe_error(client, fake_stripe, as_admin, sessions):
+    import stripe
+    await _close_shop(client)
+
+    def create(params):
+        raise stripe.InvalidRequestError("Invalid URL: success_url", "success_url")
+    fake_stripe.v1.checkout.sessions.create_async = _Recorder(create)
+    r = await client.post(f"{API}/donate", json={"amount": 500})
+    assert r.status_code == 502
+    assert "Invalid URL" in r.json()["detail"]
