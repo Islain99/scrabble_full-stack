@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react-swc'
 import { VitePWA } from 'vite-plugin-pwa'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import process from 'node:process'
+import seoHead from './seo-head.js'
 
 // Source maps envoyées à Sentry seulement si un jeton est fourni au build
 // (Vercel : SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT). Elles sont ensuite
@@ -30,6 +31,8 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    // Canonique, image de partage et données structurées (adresse connue au build)
+    seoHead(),
     VitePWA({
       // Enregistrement manuel dans src/pwa.js (désactivé dans l'app Capacitor)
       injectRegister: false,

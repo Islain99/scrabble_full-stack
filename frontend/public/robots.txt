@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+# Pages techniques de connexion Firebase
+Disallow: /__/
